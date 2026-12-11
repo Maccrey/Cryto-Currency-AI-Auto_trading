@@ -39,6 +39,7 @@ from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
 from typing import Iterable
 
+from app.services.execution.rules import UpbitOrderRules
 from app.services.portfolio.sync import PortfolioState
 from app.services.trading.decision import TradeDecisionResult
 from app.services.trading.market_transition import MarketTransitionDetector, TransitionState
@@ -115,7 +116,7 @@ class DemoRuleVariantShadowTester:
     """
 
     MIN_PROMOTION_TRADES = 5
-    MIN_ORDER_AMOUNT_KRW = 5_000.0
+    MAX_PROMOTION_STOP_LOSS_RATE = 0.40
     # 업비트 기본 수수료 0.05%를 매수·매도 모두 반영한 뒤에도 남는 목표치다.
     SCALPING_MIN_NET_TARGET_PCT = 0.0014
     SCALPING_MAX_TAKE_PROFIT_PCT = 0.0045
@@ -318,10 +319,12 @@ class DemoRuleVariantShadowTester:
         *,
         variants: Iterable[DemoRuleVariant] | None = None,
         trading_fee_rate: float = 0.0005,
+        order_rules: UpbitOrderRules | None = None,
         transition_detector: MarketTransitionDetector | None = None,
     ) -> None:
         self._variants = tuple(variants or self.DEFAULT_VARIANTS)
         self._trading_fee_rate = trading_fee_rate
+        self._order_rules = order_rules or UpbitOrderRules()
         self._portfolios: dict[str, ShadowPortfolio] = {}
         self._initial_equity: float | None = None
         self._applied_variant_key: str | None = None
@@ -396,32 +399,20 @@ class DemoRuleVariantShadowTester:
                 item["comparison_cycle_count"] = 0
                 item["comparison_profit_rate"] = 0.0
         candidate = max(active_results, key=self._candidate_score)
-        # Require three completed round trips, then compare the same latest-three
-        # cycle window. Turtle candidates remain simulation-only.
-        profitable_results = [
-            item for item in active_results
-            if int(item.get("completed_cycle_count") or 0) >= self.MIN_RULE_SELECTION_CYCLES
-            and float(item.get("comparison_profit_rate") or 0.0) > 0.0
-        ]
-        leader = max(profitable_results, key=self._leader_score) if profitable_results else None
         promotable = [item for item in active_results if self._promotion_eligible(item)]
-        applied = next(
+        leader = max(promotable, key=self._leader_score, default=None)
+        previous_applied = next(
             (item for item in results if item["variant_key"] == self._applied_variant_key),
             None,
         )
-        previous_applied = applied
-        selection_changed = (leader is None and self._applied_variant_key is not None) or (
-            leader is not None and leader["variant_key"] != self._applied_variant_key
-        )
-        self._applied_variant_key = None if leader is None else str(leader["variant_key"])
-        applied = next(
-            (item for item in results if item["variant_key"] == self._applied_variant_key),
-            None,
-        )
+        leader_key = None if leader is None else str(leader["variant_key"])
+        selection_changed = self._applied_variant_key != leader_key
+        self._applied_variant_key = leader_key
+        leader_label = None if leader is None else leader["variant_label"]
         selection_type = "performance_promotion" if selection_changed and leader is not None else None
         _report = {
-            "leader_key": None if applied is None else applied["variant_key"],
-            "leader_label": None if applied is None else applied["variant_label"],
+            "leader_key": leader_key,
+            "leader_label": leader_label,
             "leader_reason": (
                 self._leader_reason(leader)
                 if leader is not None
@@ -430,7 +421,7 @@ class DemoRuleVariantShadowTester:
             "candidate_leader_key": candidate["variant_key"],
             "candidate_leader_label": candidate["variant_label"],
             "candidate_leader_profit_rate": candidate["profit_rate"],
-            "promotion_eligible": applied is not None and bool(applied.get("promotion_eligible")),
+            "promotion_eligible": leader is not None,
             "selection_changed": selection_changed,
             "selection_type": selection_type,
             "is_fallback_leader": False,
@@ -443,10 +434,10 @@ class DemoRuleVariantShadowTester:
             "previous_variant_profit_rate": (
                 None if previous_applied is None else previous_applied["profit_rate"]
             ),
-            "applied_variant_key": None if applied is None else applied["variant_key"],
-            "applied_variant_label": None if applied is None else applied["variant_label"],
+            "applied_variant_key": leader_key,
+            "applied_variant_label": leader_label,
             "applied_variant_profit_rate": (
-                None if applied is None else applied["profit_rate"]
+                None if leader is None else leader["profit_rate"]
             ),
             "market_state": candidate["market_state"],
             "market_state_label": candidate["market_state_label"],
@@ -597,7 +588,7 @@ class DemoRuleVariantShadowTester:
         # A shadow winner cannot enlarge an approved order past that budget.
         max_allowed = min(sizing.buy_amount, available_cash / (1 + self._trading_fee_rate))
         buy_amount = min(round(min(raw_buy_amount, max_allowed), 1), max_allowed)
-        if buy_amount < self.MIN_ORDER_AMOUNT_KRW:
+        if buy_amount < self._order_rules.min_order_amount_krw:
             return replace(
                 decision,
                 selected_variant_key=variant.key,
@@ -721,7 +712,7 @@ class DemoRuleVariantShadowTester:
         elif decision.sizing.allowed or (variant.key in self.DONCHIAN_KEYS and allow_trade and policy.entry_allowed):
             simulated_decision = decision
             if variant.key in self.DONCHIAN_KEYS and not decision.sizing.allowed:
-                base_amount = max(float(self._initial_equity or 0.0) * 0.10, self.MIN_ORDER_AMOUNT_KRW)
+                base_amount = max(float(self._initial_equity or 0.0) * 0.10, self._order_rules.min_order_amount_krw)
                 simulated_decision = replace(
                     decision,
                     sizing=replace(decision.sizing, allowed=True, buy_amount=base_amount),
@@ -1691,7 +1682,7 @@ class DemoRuleVariantShadowTester:
             max(sized_amount * policy.buy_multiplier, 0.0),
             shadow.cash_balance / (1 + self._trading_fee_rate),
         )
-        if buy_amount < self.MIN_ORDER_AMOUNT_KRW:
+        if buy_amount < self._order_rules.min_order_amount_krw:
             return "hold"
         if shadow.asset_balance <= 0:
             shadow.cycle_start_cash = shadow.cash_balance
@@ -1744,7 +1735,10 @@ class DemoRuleVariantShadowTester:
         if policy.forced_sell or is_bear_market:
             base_sell_ratio = max(base_sell_ratio, 0.80)
         sell_ratio = 1.0 if is_donchian else min(max(base_sell_ratio * policy.sell_multiplier, 0.1), 1.0)
-        quantity = round(shadow.asset_balance * sell_ratio, 8)
+        resolved_exit = self._order_rules.resolve_exit_quantity(
+            quantity=shadow.asset_balance, current_price=current_price, requested_exit_ratio=sell_ratio,
+        )
+        quantity = resolved_exit["quantity"]
         if quantity <= 0:
             return "hold"
         proceeds = quantity * current_price
@@ -1863,24 +1857,18 @@ class DemoRuleVariantShadowTester:
         )
 
     @classmethod
-    def _promotion_eligible(cls, item: dict[str, object], *, early: bool = False) -> bool:
-        """승격 조건 평가.
-
-        Args:
-            item: 섀도 테스트 결과 딕셔너리.
-            early: True이면 서버 초기 기동(최초 룰 미적용) 상태로, 최소 거래 횟수를
-                   ``MIN_PROMOTION_TRADES`` 대신 ``1``로 완화한 조기 승격 모드를 사용합니다.
-        """
-        min_trades = 1 if early else cls.MIN_PROMOTION_TRADES
+    def _promotion_eligible(cls, item: dict[str, object]) -> bool:
+        """Apply the same evidence requirements to new and incumbent leaders."""
         profit_factor = item.get("profit_factor")
         stop_loss_rate = item.get("stop_loss_rate")
         eligible = (
             float(item.get("comparison_profit_rate", item.get("profit_rate")) or 0.0) > 0.0
             and float(item.get("realized_pnl") or 0.0) > 0.0
-            and int(item.get("trade_count") or 0) >= min_trades
+            and int(item.get("trade_count") or 0) >= cls.MIN_PROMOTION_TRADES
             and profit_factor is not None
             and float(profit_factor) > 1.0
-            and (stop_loss_rate is None or float(stop_loss_rate) <= 0.40)
+            and stop_loss_rate is not None
+            and float(stop_loss_rate) <= cls.MAX_PROMOTION_STOP_LOSS_RATE
         )
         item["promotion_eligible"] = eligible
         return eligible
@@ -1895,26 +1883,27 @@ class DemoRuleVariantShadowTester:
         elif bu2be >= 0.60:
             transition_note = f" (상승→하락 전환 점수: {bu2be:.2f})"
         return (
-            f"{leader['variant_label']}이 {leader['market_state_label']} 흐름에서 "
-            f"현재 수익률 {float(leader['profit_rate']):.2%}로 가장 높습니다.{transition_note} "
-            f"적용 사유는 {leader['action_reason']}입니다."
+            f"승격 기준을 충족한 후보 중 {leader['variant_label']}의 "
+            f"최근 {leader['comparison_cycle_count']}회 평균 수익률이 "
+            f"{float(leader['comparison_profit_rate']):.4%}로 가장 높습니다.{transition_note}"
         )
 
     @classmethod
     def _no_positive_leader_reason(
         cls,
         candidate: dict[str, object],
-        applied: dict[str, object] | None,
+        previous_applied: dict[str, object] | None,
     ) -> str:
         applied_text = (
-            "기존 적용 룰은 없습니다."
-            if applied is None
-            else f"기존 적용 룰 {applied['variant_label']}을 유지합니다."
+            "" if previous_applied is None
+            else f" 기존 {previous_applied['variant_label']}의 적용을 해제했습니다."
         )
         return (
-            f"실현 손익과 누적 수익률이 모두 양수인 룰이 없어 매수 룰을 적용하지 않습니다. "
-            f"현재 수익률 최고 후보는 {candidate['variant_label']}이며 "
-            f"누적 수익률은 {float(candidate['profit_rate']):.2%}입니다. {applied_text}"
+            f"승격 기준을 충족한 룰이 없어 매수를 대기합니다.{applied_text} "
+            f"완료 거래 {cls.MIN_PROMOTION_TRADES}회 이상, 최근 {cls.MIN_RULE_SELECTION_CYCLES}회 평균 수익률과 "
+            f"누적 실현손익 양수, 손익비(총이익/총손실) 1 초과, "
+            f"손절률 {cls.MAX_PROMOTION_STOP_LOSS_RATE:.0%} 이하가 필요합니다. "
+            f"현재 비교 후보는 {candidate['variant_label']}입니다."
         )
 
     @staticmethod

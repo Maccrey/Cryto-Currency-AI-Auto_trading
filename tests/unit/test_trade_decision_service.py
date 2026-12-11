@@ -1,3 +1,5 @@
+import pytest
+
 from app.services.portfolio.sync import PortfolioState
 from app.services.regime.engine import RegimeEngine
 from app.services.signals.engine import SignalDecision, SignalEngine
@@ -6,7 +8,17 @@ from app.services.sizing.engine import SizingEngine
 from app.services.trading.decision import TradeDecisionRequest, TradeDecisionService
 
 
-def test_confirmed_channel_breakout_promotes_weak_signal_for_all_candidates() -> None:
+@pytest.mark.parametrize(("market_state", "price", "slippage_bps", "promote"), [
+    ("bull", 1_001.0, 12.0, False),
+    ("bull", 1_002.0, 12.0, True),
+    ("bull", 1_002.0, 15.0, False),
+    ("bull", 1_003.0, 15.0, True),
+    ("box", 1_001.0, 12.0, True),
+    ("box", 999.0, 12.0, False),
+])
+def test_channel_breakout_confirmation(
+    market_state: str, price: float, slippage_bps: float, promote: bool,
+) -> None:
     features = FeatureSnapshot(
         ret_1s=0.001, ret_5s=0.002, ret_30s=0.003,
         volume_multiple=1.0, traded_value_multiple=1.0,
@@ -15,11 +27,15 @@ def test_confirmed_channel_breakout_promotes_weak_signal_for_all_candidates() ->
         ma_trend=0.001, trend_efficiency_20=0.3,
     )
     weak = SignalDecision(level="weak", score=0.28, blocked=False, reason_codes=[])
-    prices = [1_000.0] * 12 + [1_002.0]
-    promoted = TradeDecisionService._apply_price_breakout(weak, features, prices)
-    assert promoted.level == "medium"
-    assert "PRICE_CHANNEL_BREAKOUT_CONFIRMED" in promoted.reason_codes
-    assert TradeDecisionService._apply_price_breakout(weak, features, prices[:-1] + [999.0]) == weak
+    result = TradeDecisionService._apply_price_breakout(
+        weak, features, [1_000.0] * 12 + [price],
+        market_state=market_state, slippage_bps=slippage_bps,
+    )
+    if promote:
+        assert result.level == "medium"
+        assert "PRICE_CHANNEL_BREAKOUT_CONFIRMED" in result.reason_codes
+    else:
+        assert result == weak
 
 
 def test_trade_decision_service_evaluates_full_entry_path() -> None:

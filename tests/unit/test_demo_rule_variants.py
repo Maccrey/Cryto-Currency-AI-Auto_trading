@@ -2,6 +2,9 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+import pytest
+
+from app.services.execution.rules import UpbitOrderRules
 from app.services.portfolio.sync import PortfolioState
 from app.services.regime.engine import RegimeSnapshot
 from app.services.signals.engine import SignalDecision
@@ -351,10 +354,10 @@ def test_donchian_is_simulation_only_and_never_becomes_rule_leader() -> None:
     report = tester.evaluate(decision=blocked, current_price=1_001.0, portfolio=portfolio)
     fast = next(item for item in report["results"] if item["variant_key"] == "S")
     assert fast["asset_balance"] == 0
-    assert report["leader_key"] in set("ABCDEFGHIJKLMNOPQR")
-    assert report["candidate_leader_key"] in set("ABCDEFGHIJKLMNOPQR")
+    assert report["leader_key"] is None
+    assert report["candidate_leader_key"] not in tester.DONCHIAN_KEYS
 
-    eligible = dict(fast, profit_rate=0.01, realized_pnl=100.0,
+    eligible = dict(fast, comparison_profit_rate=0.01, realized_pnl=100.0,
                     trade_count=5, profit_factor=1.5, stop_loss_rate=0.2)
     assert DemoRuleVariantShadowTester._promotion_eligible(eligible) is True
     assert eligible["variant_key"] == "S"  # promotion is separately excluded by evaluate()
@@ -422,6 +425,8 @@ def test_demo_rule_variant_positive_leader_switches_applied_entry_policy() -> No
         )
     tester._portfolios["B"].cash_balance = 1_020_000.0
     tester._portfolios["B"].realized_pnl = 20_000.0
+    tester._portfolios["B"].completed_cycle_count = 20
+    tester._portfolios["B"].cycle_returns = [0.001] * 20
     decision = _decision(market_state="bull", buy_amount=100_000)
 
     report = tester.evaluate(
@@ -491,6 +496,8 @@ def test_demo_rule_variant_changes_only_to_a_positive_rule() -> None:
         avg_buy_price=1000.0,
         peak_equity=1_000_000.0,
         trade_count=1,
+        completed_cycle_count=1,
+        cycle_returns=[-0.01],
     )
     # B는 수익률이 1% (1,010,000 KRW) 상태이며 실현 손익과 거래 횟수가 완결된 상태
     tester2._portfolios["B"] = ShadowPortfolio(
@@ -498,8 +505,11 @@ def test_demo_rule_variant_changes_only_to_a_positive_rule() -> None:
         asset_balance=0.0,
         avg_buy_price=0.0,
         peak_equity=1_010_000.0,
-        trade_count=1,
-        win_count=1,
+        trade_count=5,
+        completed_cycle_count=5,
+        cycle_returns=[0.002] * 5,
+        win_count=5,
+        gross_profit=10_000.0,
         realized_pnl=10000.0,
     )
 
@@ -521,7 +531,7 @@ def test_demo_rule_variant_changes_only_to_a_positive_rule() -> None:
     assert report2["previous_variant_label"] == "룰 A 초단타 안정형"
     assert report2["previous_variant_profit_rate"] < 0
     assert report2["applied_variant_profit_rate"] > 0
-    assert "손절이 발생하여" in report2["leader_reason"]
+    assert "승격 기준" in report2["leader_reason"]
 
     # ── 시나리오 3: 평가 수익률은 양수(1%)이지만 거래 미완료(trade_count=0)이거나 realized_pnl이 없는 경우 (스위칭 차단) ──
     tester3 = DemoRuleVariantShadowTester()
@@ -556,9 +566,38 @@ def test_demo_rule_variant_changes_only_to_a_positive_rule() -> None:
         ),
     )
 
-    # 완결 거래(실현 손익)가 없으므로 B로 스위칭되지 않고 A 유지되어야 함
-    assert report3["selection_changed"] is False
-    assert report3["applied_variant_key"] == "A"
+    # 두 후보 모두 승격 요건을 충족하지 못하면 기존 룰도 해제된다.
+    assert report3["selection_changed"] is True
+    assert report3["applied_variant_key"] is None
+
+
+@pytest.mark.parametrize(("quantity", "expected_action", "closed"), [
+    (8.0, "hold", False),
+    (12.0, "sell", True),
+    (100.0, "sell", False),
+])
+def test_shadow_partial_exits_respect_configured_minimum(
+    quantity: float, expected_action: str, closed: bool,
+) -> None:
+    tester = DemoRuleVariantShadowTester(
+        variants=DemoRuleVariantShadowTester.DEFAULT_VARIANTS[:1],
+        order_rules=UpbitOrderRules(min_order_amount_krw=10_000.0),
+    )
+    report = tester.evaluate(
+        decision=_decision(market_state="bull", buy_amount=0),
+        current_price=1_000.0,
+        portfolio=PortfolioState(cash_balance=100_000, asset_currency="XRP",
+                                 asset_balance=quantity, avg_buy_price=900.0),
+    )
+    result = report["results"][0]
+    assert result["last_action"] == expected_action
+    assert result["completed_cycle_count"] == int(closed)
+    remaining = result["asset_balance"]
+    if expected_action == "hold":
+        assert remaining == quantity
+    else:
+        assert (quantity - remaining) * 1_000 >= 10_000
+        assert remaining == 0 or remaining * 1_000 >= 10_000
 
 
 def test_demo_rule_variant_detects_stop_loss_even_when_position_is_fully_sold() -> None:

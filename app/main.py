@@ -534,6 +534,7 @@ def create_app(
     )
     auto_trading_service = AutoTradingService(
         market=settings.trade_market,
+        order_rules=order_rules,
         trading_mode=settings.trading_mode,
         boot_state=boot_state,
         price_provider=current_price_provider,

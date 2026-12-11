@@ -205,8 +205,8 @@ class PositionExitService:
             if not donchian_channel_exit:
                 return {"status": "ok", "position": self._position_store.to_payload(position),
                         "trigger": None, "execution": None}
-            resolved_exit = self._resolve_exit_quantity(
-                position=position, current_price=current_price, requested_exit_ratio=1.0,
+            resolved_exit = self._order_rules.resolve_exit_quantity(
+                quantity=position.quantity, current_price=current_price, requested_exit_ratio=1.0,
             )
             if resolved_exit["blocked_reason"] is not None:
                 return {"status": "blocked", "position": self._position_store.to_payload(position),
@@ -238,8 +238,8 @@ class PositionExitService:
             box_range_high=box_range_high,
         )
         if box_range_exit["triggered"]:
-            resolved_exit = self._resolve_exit_quantity(
-                position=position,
+            resolved_exit = self._order_rules.resolve_exit_quantity(
+                quantity=position.quantity,
                 current_price=current_price,
                 requested_exit_ratio=1.0,
             )
@@ -331,8 +331,8 @@ class PositionExitService:
                     take_profit_min_exit_ratio=self._take_profit_min_exit_ratio,
                     weak_signal_take_profit_min_exit_ratio=self._weak_signal_take_profit_min_exit_ratio,
                 )
-            resolved_exit = self._resolve_exit_quantity(
-                position=position,
+            resolved_exit = self._order_rules.resolve_exit_quantity(
+                quantity=position.quantity,
                 current_price=current_price,
                 requested_exit_ratio=staged_exit_ratio,
             )
@@ -446,8 +446,8 @@ class PositionExitService:
             reason_code=post_entry.reason_code,
         ):
             dynamic_exit_ratio = 1.0
-        resolved_exit = self._resolve_exit_quantity(
-            position=position,
+        resolved_exit = self._order_rules.resolve_exit_quantity(
+            quantity=position.quantity,
             current_price=current_price,
             requested_exit_ratio=dynamic_exit_ratio,
         )
@@ -529,41 +529,6 @@ class PositionExitService:
                 "exit_ratio": exit_ratio,
             },
             "execution": None if execution is None else asdict(execution),
-        }
-
-    def _resolve_exit_quantity(
-        self,
-        *,
-        position,
-        current_price: float,
-        requested_exit_ratio: float,
-    ) -> dict[str, Any]:
-        full_amount = self._order_rules.notional(price=current_price, quantity=position.quantity)
-        if full_amount < self._order_rules.min_order_amount_krw:
-            return {
-                "quantity": 0.0,
-                "exit_ratio": 0.0,
-                "blocked_reason": "MIN_ORDER_AMOUNT_SELL",
-            }
-
-        requested_quantity = round(position.quantity * requested_exit_ratio, 8)
-        requested_amount = self._order_rules.notional(price=current_price, quantity=requested_quantity)
-        remaining_quantity = round(position.quantity - requested_quantity, 8)
-        remaining_amount = self._order_rules.notional(price=current_price, quantity=remaining_quantity)
-        if (
-            requested_amount < self._order_rules.min_order_amount_krw
-            or (remaining_quantity > 0 and remaining_amount < self._order_rules.min_order_amount_krw)
-        ):
-            return {
-                "quantity": position.quantity,
-                "exit_ratio": 1.0,
-                "blocked_reason": None,
-            }
-
-        return {
-            "quantity": requested_quantity,
-            "exit_ratio": requested_exit_ratio,
-            "blocked_reason": None,
         }
 
     def _box_range_exit(

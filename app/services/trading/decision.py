@@ -107,7 +107,10 @@ class TradeDecisionService:
             observed_box_range_high=request.observed_box_range_high,
         )
         signal = self._apply_market_opportunity(signal, regime, features)
-        signal = self._apply_price_breakout(signal, features, request.prices)
+        signal = self._apply_price_breakout(
+            signal, features, request.prices,
+            market_state=regime.market_state, slippage_bps=request.slippage_bps,
+        )
         signal = self._apply_bearish_size_reduction(signal, regime)
         sizing = self._sizing_engine.size_entry(
             request.portfolio,
@@ -128,14 +131,20 @@ class TradeDecisionService:
     @staticmethod
     def _apply_price_breakout(
         signal: SignalDecision, features: FeatureSnapshot, prices: list[float],
+        *, market_state: str, slippage_bps: float,
     ) -> SignalDecision:
         """Recognize a confirmed short channel breakout for every rule candidate."""
         if signal.blocked or len(prices) < 13 or signal.score >= 0.4:
             return signal
-        prior = prices[-13:-1]
-        if (prices[-1] <= max(prior) or features.ret_5s < 0
+        prior_high = max(prices[-13:-1])
+        if (prior_high <= 0 or prices[-1] <= prior_high or features.ret_5s < 0
                 or features.ma_trend <= 0 or features.trend_efficiency_20 < 0.18):
             return signal
+        if market_state == "bull":
+            breakout_bps = (prices[-1] - prior_high) * 10_000 / prior_high
+            confirmation_bps = max(features.spread_bps, 0.0) + max(slippage_bps, 0.0)
+            if breakout_bps < confirmation_bps:
+                return signal
         reasons = list(signal.reason_codes)
         reasons.append("PRICE_CHANNEL_BREAKOUT_CONFIRMED")
         return replace(signal, score=0.42, level="medium", reason_codes=reasons)

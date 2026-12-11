@@ -15,6 +15,7 @@ from app.services.market.store import MarketPriceStore
 from app.services.market.trend import MarketTrendClassifier
 from app.services.market.upbit_ticker import UpbitTickerSnapshot
 from app.services.execution.ledger import ExecutionLedger, ExecutionPerformanceProfile
+from app.services.execution.rules import UpbitOrderRules
 from app.services.portfolio.sync import PortfolioState
 from app.services.position.store import CurrentPositionStore
 from app.services.recovery.orchestrator import BootState
@@ -107,6 +108,7 @@ class AutoTradingService:
         position_exit_service: PositionExitService,
         learning_service: LearningService,
         config: AutoTradingConfig,
+        order_rules: UpbitOrderRules | None = None,
         clock: Callable[[], datetime] | None = None,
         sleep: Callable[[float], Any] | None = None,
         external_context_provider: Any | None = None,
@@ -131,6 +133,7 @@ class AutoTradingService:
         self._position_exit_service = position_exit_service
         self._learning_service = learning_service
         self._config = config
+        self._order_rules = order_rules or UpbitOrderRules()
         self._rule_update_state_path = config.rule_update_state_path
         self._clock = clock or (lambda: datetime.now().astimezone())
         self._sleep = sleep or asyncio.sleep
@@ -209,6 +212,7 @@ class AutoTradingService:
         )
         self._demo_rule_variant_shadow_tester = DemoRuleVariantShadowTester(
             trading_fee_rate=config.trading_fee_rate,
+            order_rules=self._order_rules,
         )
         self._prime_demo_variant_price_history()
         self._last_cycle: dict[str, object] | None = None
@@ -2070,7 +2074,7 @@ class AutoTradingService:
         if fraction >= 1.0:
             return decision
         amount = round(decision.sizing.buy_amount * fraction, 1)
-        if amount < DemoRuleVariantShadowTester.MIN_ORDER_AMOUNT_KRW:
+        if amount < self._order_rules.min_order_amount_krw:
             return replace(decision, sizing=replace(
                 decision.sizing, allowed=False, buy_ratio=0.0, buy_amount=0.0,
                 buy_quantity=0.0, blocked_reason="ENTRY_STAGE_BELOW_MIN_ORDER",
@@ -2222,8 +2226,7 @@ class AutoTradingService:
     def _check_no_trade_auto_reset(self, *, position_exists: bool) -> None:
         """포지션이 없고 24시간 이상 매수 체결이 없으면 섀도 포트폴리오를 자동 리셋한다.
 
-        리셋 후 is_initial_start=True 상태가 되어 조기 승격 조건(min_trades=1)이 적용되므로
-        다음 사이클에서 빠르게 가장 좋은 룰을 선발하여 매매를 재개한다.
+        리셋 후에도 새 모의 거래가 승격 기준을 충족해야 매수를 재개한다.
 
         조건:
           1. 포지션 없음 (포지션 보유 중 리셋하면 청산 로직이 꼬일 수 있음)
