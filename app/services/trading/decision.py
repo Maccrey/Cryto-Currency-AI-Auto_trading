@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field, replace
 from typing import TYPE_CHECKING
 
+from app.services.market.box_range import box_entry_covers_costs
 from app.services.portfolio.sync import PortfolioState
 from app.services.regime.engine import RegimeEngine, RegimeSnapshot
 from app.services.signals.engine import SignalDecision, SignalEngine
@@ -106,7 +107,12 @@ class TradeDecisionService:
             observed_box_range_low=request.observed_box_range_low,
             observed_box_range_high=request.observed_box_range_high,
         )
-        signal = self._apply_market_opportunity(signal, regime, features)
+        box_entry_allowed = request.observed_market_state == "box" and box_entry_covers_costs(
+            price=request.current_price, low=request.observed_box_range_low,
+            high=request.observed_box_range_high, fee_rate=self._sizing_engine.trading_fee_rate,
+            spread_bps=request.spread_bps, slippage_bps=request.slippage_bps,
+        )
+        signal = self._apply_market_opportunity(signal, regime, features, box_entry_allowed=box_entry_allowed)
         signal = self._apply_price_breakout(
             signal, features, request.prices,
             market_state=regime.market_state, slippage_bps=request.slippage_bps,
@@ -211,6 +217,8 @@ class TradeDecisionService:
         signal: SignalDecision,
         regime: RegimeSnapshot,
         features: FeatureSnapshot,
+        *,
+        box_entry_allowed: bool = False,
     ) -> SignalDecision:
         if signal.blocked or signal.level != "weak":
             return signal
@@ -219,8 +227,7 @@ class TradeDecisionService:
         if regime.market_state == "bull" and TradeDecisionService._bull_participation_signal(features):
             score_floor = 0.45
             reason_code = "BULL_MARKET_PARTICIPATION_BOOST"
-        elif regime.market_state == "box" and TradeDecisionService._box_lower_range_signal(regime, features):
-            # Enhanced: use dynamic box range if available
+        elif regime.market_state == "box" and box_entry_allowed and TradeDecisionService._box_lower_range_signal(regime, features):
             score_floor = 0.42
             reason_code = "BOX_RANGE_VALUE_ENTRY_BOOST"
         elif regime.market_state == "bear" and TradeDecisionService._bear_rebound_signal(features):

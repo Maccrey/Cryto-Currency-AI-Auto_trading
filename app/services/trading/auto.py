@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from app.services.learning.service import LearningEvent, LearningService
+from app.services.market.box_range import BOX_EDGE_ZONE_RATIO, box_entry_covers_costs
 from app.services.market.store import MarketPriceStore
 from app.services.market.trend import MarketTrendClassifier
 from app.services.market.upbit_ticker import UpbitTickerSnapshot
@@ -212,6 +213,8 @@ class AutoTradingService:
         )
         self._demo_rule_variant_shadow_tester = DemoRuleVariantShadowTester(
             trading_fee_rate=config.trading_fee_rate,
+            spread_bps=config.spread_bps,
+            slippage_bps=config.slippage_bps,
             order_rules=self._order_rules,
         )
         self._prime_demo_variant_price_history()
@@ -669,9 +672,9 @@ class AutoTradingService:
             available_cash=available_cash,
         )
         box_range_opportunity = self._box_range_buy_opportunity(
-            market_state=decision.regime.market_state,
-            box_range_low=decision.regime.box_range_low,
-            box_range_high=decision.regime.box_range_high,
+            market_state=request.observed_market_state,
+            box_range_low=request.observed_box_range_low,
+            box_range_high=request.observed_box_range_high,
             current_price=snapshot.trade_price,
             position_exists=position is not None,
         )
@@ -1908,7 +1911,7 @@ class AutoTradingService:
     def _box_range_buy_opportunity(
         self,
         *,
-        market_state: str,
+        market_state: str | None,
         box_range_low: float | None,
         box_range_high: float | None,
         current_price: float,
@@ -1941,9 +1944,13 @@ class AutoTradingService:
                 "box_range_required_pct": round(min_required_pct, 6),
                 "box_range_absolute_too_narrow": True,
             }
-        buy_zone_high = box_range_low + (box_width * 0.25)
+        buy_zone_high = box_range_low + (box_width * BOX_EDGE_ZONE_RATIO)
         return {
-            "allowed": current_price <= buy_zone_high,
+            "allowed": box_entry_covers_costs(
+                price=current_price, low=box_range_low, high=box_range_high,
+                fee_rate=self._config.trading_fee_rate,
+                spread_bps=self._config.spread_bps, slippage_bps=self._config.slippage_bps,
+            ),
             "box_range_width_pct": round(box_width_pct, 6),
             "box_range_required_pct": round(min_required_pct, 6),
             "box_range_buy_zone_high": round(buy_zone_high, 4),

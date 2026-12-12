@@ -2,6 +2,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
+from app.core.trading_profile import get_trading_profile
+from app.services.execution.costs import estimated_execution_drag
+from app.services.market.box_range import box_entry_covers_costs
 from app.services.replay.loader import ReplayTick
 from app.services.regime.engine import RegimeEngine
 from app.services.signals.engine import SignalEngine
@@ -41,6 +44,8 @@ class ReplayHarness:
         *,
         initial_cash: float = 1_000_000.0,
         trading_fee_rate: float = 0.0005,
+        spread_bps: float | None = None,
+        slippage_bps: float | None = None,
         min_net_edge_pct: float = 0.0,
         technical_trend_confirmation_boost: float = 0.0,
     ) -> None:
@@ -49,6 +54,9 @@ class ReplayHarness:
         self._regime_engine = RegimeEngine()
         self._initial_cash = initial_cash
         self._trading_fee_rate = max(float(trading_fee_rate), 0.0)
+        default_profile = get_trading_profile("scalping")
+        self._spread_bps = default_profile.spread_bps if spread_bps is None else spread_bps
+        self._slippage_bps = default_profile.slippage_bps if slippage_bps is None else slippage_bps
         self._min_net_edge_pct = max(float(min_net_edge_pct), 0.0)
         self._technical_trend_confirmation_boost = min(max(float(technical_trend_confirmation_boost), 0.0), 0.05)
 
@@ -67,10 +75,11 @@ class ReplayHarness:
             if len(prices) < 3:
                 continue
 
+            spread_bps = self._spread_bps if tick.spread_bps is None else tick.spread_bps
             features = self._feature_calculator.calculate(
                 prices=prices[-4:],
                 traded_values=traded_values[-4:],
-                spread_bps=tick.spread_bps,
+                spread_bps=spread_bps,
                 orderbook_imbalance=tick.orderbook_imbalance,
                 liquidity_score=tick.liquidity_score,
                 regime_score=tick.regime_score,
@@ -94,12 +103,22 @@ class ReplayHarness:
                 observed_box_range_low=tick.box_range_low,
                 observed_box_range_high=tick.box_range_high,
             )
-            decision = TradeDecisionService._apply_market_opportunity(decision, regime, features)
+            box_entry_allowed = tick.market_state == "box" and box_entry_covers_costs(
+                price=tick.price, low=tick.box_range_low, high=tick.box_range_high,
+                fee_rate=self._trading_fee_rate, spread_bps=spread_bps,
+                slippage_bps=self._slippage_bps,
+            )
+            decision = TradeDecisionService._apply_market_opportunity(
+                decision, regime, features, box_entry_allowed=box_entry_allowed,
+            )
             if tick.market_state and tick.market_state == entry_market_state:
                 market_state_ticks += 1
             else:
                 entry_market_state = tick.market_state
                 market_state_ticks = 1
+            drag = estimated_execution_drag(spread_bps=spread_bps, slippage_bps=self._slippage_bps)
+            buy_price = tick.price * (1 + drag)
+            net_sell_price = tick.price * max(0.0, 1 - drag) * (1 - self._trading_fee_rate)
             action = "hold"
             if (
                 not decision.blocked
@@ -115,15 +134,14 @@ class ReplayHarness:
                 buy_amount = available_notional * min(max(decision.score, 0.0), 1.0) * 0.2
                 if buy_amount > 0 and tick.price > 0:
                     buy_fee = buy_amount * self._trading_fee_rate
-                    quantity += buy_amount / tick.price
+                    quantity += buy_amount / buy_price
                     cash -= buy_amount + buy_fee
                     action = "buy"
             elif (decision.blocked or decision.score < 0.25) and quantity > 0 and tick.price > 0:
-                sell_notional = quantity * tick.price
-                cash += sell_notional - (sell_notional * self._trading_fee_rate)
+                cash += quantity * net_sell_price
                 quantity = 0.0
                 action = "sell"
-            liquidation_value = quantity * tick.price * (1 - self._trading_fee_rate)
+            liquidation_value = quantity * net_sell_price
             equity = cash + liquidation_value
             results.append(
                 ReplayResult(

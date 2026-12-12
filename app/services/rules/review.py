@@ -34,6 +34,8 @@ class RuleReviewConfig:
     trading_fee_rate: float = 0.0005
     codex_rule_model: str = "gpt-6-astra"
     min_net_edge_pct: float = 0.002
+    spread_bps: float | None = None
+    slippage_bps: float | None = None
 
 
 class RuleReviewService:
@@ -389,12 +391,17 @@ class RuleReviewService:
             elif parameter == "TECHNICAL_TREND_CONFIRMATION":
                 candidate_trend_boost = value
         split = max(4, int(len(ticks) * 0.7))
+        replay_costs = {
+            "trading_fee_rate": self._config.trading_fee_rate,
+            "spread_bps": self._config.spread_bps,
+            "slippage_bps": self._config.slippage_bps,
+        }
         baseline_harness = ReplayHarness(
-            trading_fee_rate=self._config.trading_fee_rate,
+            **replay_costs,
             min_net_edge_pct=self._config.min_net_edge_pct,
         )
         candidate_harness = ReplayHarness(
-            trading_fee_rate=self._config.trading_fee_rate,
+            **replay_costs,
             min_net_edge_pct=candidate_min_edge,
             technical_trend_confirmation_boost=candidate_trend_boost,
         )
@@ -403,11 +410,11 @@ class RuleReviewService:
         baseline_summary = baseline_harness.summarize(baseline_results)
         replay_summary = candidate_harness.summarize(candidate_results)
         baseline_holdout = ReplayHarness(
-            trading_fee_rate=self._config.trading_fee_rate,
+            **replay_costs,
             min_net_edge_pct=self._config.min_net_edge_pct,
         )
         candidate_holdout = ReplayHarness(
-            trading_fee_rate=self._config.trading_fee_rate,
+            **replay_costs,
             min_net_edge_pct=candidate_min_edge,
             technical_trend_confirmation_boost=candidate_trend_boost,
         )

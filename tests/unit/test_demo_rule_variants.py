@@ -198,11 +198,13 @@ def test_demo_rule_variant_defensive_rule_buys_only_near_box_low() -> None:
 
 def test_demo_rule_variant_bear_market_sells_defensive_rule_more_aggressively() -> None:
     tester = DemoRuleVariantShadowTester()
+    for key in ("A", "C"):
+        tester._portfolios[key] = ShadowPortfolio(cash_balance=900_000, asset_balance=100, avg_buy_price=1_000)
     portfolio = PortfolioState(
-        cash_balance=900_000,
+        cash_balance=1_000_000,
         asset_currency="XRP",
-        asset_balance=100,
-        avg_buy_price=1_000,
+        asset_balance=0,
+        avg_buy_price=0,
     )
 
     report = tester.evaluate(
@@ -583,11 +585,11 @@ def test_shadow_partial_exits_respect_configured_minimum(
         variants=DemoRuleVariantShadowTester.DEFAULT_VARIANTS[:1],
         order_rules=UpbitOrderRules(min_order_amount_krw=10_000.0),
     )
+    tester._portfolios["A"] = ShadowPortfolio(cash_balance=100_000, asset_balance=quantity, avg_buy_price=900)
     report = tester.evaluate(
         decision=_decision(market_state="bull", buy_amount=0),
         current_price=1_000.0,
-        portfolio=PortfolioState(cash_balance=100_000, asset_currency="XRP",
-                                 asset_balance=quantity, avg_buy_price=900.0),
+        portfolio=PortfolioState(cash_balance=100_000, asset_currency="XRP", asset_balance=0, avg_buy_price=0),
     )
     result = report["results"][0]
     assert result["last_action"] == expected_action

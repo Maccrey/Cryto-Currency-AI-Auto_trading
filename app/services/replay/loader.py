@@ -12,7 +12,7 @@ class ReplayTick:
     timestamp: str
     price: float
     traded_value: float
-    spread_bps: float
+    spread_bps: float | None
     orderbook_imbalance: float
     liquidity_score: float
     regime_score: float
@@ -31,7 +31,7 @@ class ReplayFixtureLoader:
                 timestamp=str(item["timestamp"]),
                 price=float(item["price"]),
                 traded_value=float(item["traded_value"]),
-                spread_bps=float(item["spread_bps"]),
+                spread_bps=None if item.get("spread_bps") is None else float(item["spread_bps"]),
                 orderbook_imbalance=float(item["orderbook_imbalance"]),
                 liquidity_score=float(item["liquidity_score"]),
                 regime_score=float(item["regime_score"]),
@@ -52,7 +52,7 @@ class ReplayFixtureLoader:
                         timestamp=str(item.get("recorded_at") or item.get("timestamp") or ""),
                         price=float(item["trade_price"]),
                         traded_value=float(item.get("traded_value", 0.0)),
-                        spread_bps=float(item.get("spread_bps", 0.0)),
+                        spread_bps=None if item.get("spread_bps") is None else float(item["spread_bps"]),
                         orderbook_imbalance=float(item.get("orderbook_imbalance", 0.0)),
                         liquidity_score=float(item.get("liquidity_score", 0.5)),
                         regime_score=float(item.get("regime_score", 0.5)),

@@ -634,6 +634,8 @@ def create_app(
             auto_update_win_rate_skip_threshold=settings.auto_rule_update_win_rate_skip_threshold,
             trading_fee_rate=settings.trading_fee_rate,
             min_net_edge_pct=trading_profile.min_net_edge_pct,
+            spread_bps=trading_profile.spread_bps,
+            slippage_bps=trading_profile.slippage_bps,
         ),
         telegram_gateway=telegram_gateway,
         demo_rule_reset_callback=auto_trading_service.reset_demo_rule_variants,

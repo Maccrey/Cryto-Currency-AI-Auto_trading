@@ -9,6 +9,7 @@ from app.services.execution.demo import FillResult, OrderIntent
 from app.services.execution.ledger import ExecutionLedger
 from app.services.execution.rules import UpbitOrderRules
 from app.services.learning.service import LearningEvent, LearningService
+from app.services.market.box_range import BOX_EDGE_ZONE_RATIO, BOX_MIN_NET_PROFIT_PCT
 from app.services.portfolio.sync import PortfolioState
 from app.services.position.ledger import PositionLifecycleLedger
 from app.services.position.store import CurrentPositionStore
@@ -75,8 +76,8 @@ class PositionExitService:
         order_rules: UpbitOrderRules | None = None,
         trading_fee_rate: float = 0.0005,
         take_profit_min_net_pct: float = 0.005,
-        box_range_min_net_profit_pct: float = 0.004,
-        box_range_edge_zone_ratio: float = 0.25,
+        box_range_min_net_profit_pct: float = BOX_MIN_NET_PROFIT_PCT,
+        box_range_edge_zone_ratio: float = BOX_EDGE_ZONE_RATIO,
         take_profit_min_exit_ratio: float = 0.75,
         weak_signal_take_profit_min_exit_ratio: float = 1.0,
         profit_protection_buffer_pct: float = 0.0002,

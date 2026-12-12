@@ -3,8 +3,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from app.services.replay.harness import ReplayHarness
 from app.services.replay.loader import ReplayFixtureLoader, ReplayTick
+from app.services.signals.engine import SignalDecision, SignalEngine
 
 
 def test_replay_harness_replays_fixture_and_produces_signal_results() -> None:
@@ -90,3 +93,36 @@ def test_replay_loader_reads_market_observation_jsonl(tmp_path: Path) -> None:
     assert len(ticks) == 1
     assert ticks[0].timestamp == "2026-05-22T09:00:00+09:00"
     assert ticks[0].price == 800.0
+
+
+def test_replay_prices_entry_exit_and_open_position_with_each_ticks_costs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    observations = [
+        {"trade_price": 100.0, "recorded_at": str(index), "traded_value": 1_000_000.0, "regime_score": 0.8}
+        for index in range(5)
+    ]
+    observations[3]["spread_bps"] = 0.0
+    observations[4]["spread_bps"] = 18.0
+    path = tmp_path / "market-observations.jsonl"
+    path.write_text("\n".join(json.dumps(row) for row in observations), encoding="utf-8")
+    ticks = ReplayFixtureLoader().load_market_observations(path)
+    assert [tick.spread_bps for tick in ticks[2:]] == [None, 0.0, 18.0]
+
+    buy_signal = SignalDecision(level="strong", score=0.70, blocked=False, reason_codes=[])
+    exit_signal = SignalDecision(level="weak", score=0.20, blocked=True, reason_codes=[])
+    signals = iter([buy_signal, buy_signal, exit_signal])
+    monkeypatch.setattr(SignalEngine, "evaluate", lambda self, features: next(signals))
+    harness = ReplayHarness(
+        initial_cash=100_000.0, trading_fee_rate=0.0005, spread_bps=30.0, slippage_bps=5.0,
+    )
+    results = harness.run(ticks)
+
+    assert [row.action for row in results] == ["buy", "hold", "sell"]
+    bought_notional = 100_000.0 * (0.70 * 0.2) / 1.0005
+    cash_left = 100_000.0 - bought_notional * 1.0005
+    quantity = bought_notional / 100.20  # 15 bps half spread and 5 bps slippage
+    expected_bid_prices = [99.80, 99.95, 99.86]
+    assert [row.equity for row in results] == [
+        round(cash_left + quantity * bid * 0.9995, 2) for bid in expected_bid_prices
+    ]

@@ -37,8 +37,10 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
+from math import floor
 from typing import Iterable
 
+from app.services.execution.costs import estimated_execution_drag
 from app.services.execution.rules import UpbitOrderRules
 from app.services.portfolio.sync import PortfolioState
 from app.services.trading.decision import TradeDecisionResult
@@ -319,11 +321,16 @@ class DemoRuleVariantShadowTester:
         *,
         variants: Iterable[DemoRuleVariant] | None = None,
         trading_fee_rate: float = 0.0005,
+        spread_bps: float = 0.0,
+        slippage_bps: float = 0.0,
         order_rules: UpbitOrderRules | None = None,
         transition_detector: MarketTransitionDetector | None = None,
     ) -> None:
         self._variants = tuple(variants or self.DEFAULT_VARIANTS)
         self._trading_fee_rate = trading_fee_rate
+        self._execution_drag = estimated_execution_drag(
+            spread_bps=spread_bps, slippage_bps=slippage_bps,
+        )
         self._order_rules = order_rules or UpbitOrderRules()
         self._portfolios: dict[str, ShadowPortfolio] = {}
         self._initial_equity: float | None = None
@@ -337,7 +344,6 @@ class DemoRuleVariantShadowTester:
         self._donchian_evaluation_price: dict[str, float] = {}
         self._equity_history: dict[str, list[float]] = {}
         self._action_history: dict[str, list[str]] = {}
-        self._fresh_start_cash_only = False
 
     # ──────────────────────────────────────────────────────────────────────────
     # Public API
@@ -479,7 +485,6 @@ class DemoRuleVariantShadowTester:
         self._equity_history.clear()
         self._action_history.clear()
         self._last_report = None
-        self._fresh_start_cash_only = True
 
     def reset_shadow_results(self) -> None:
         """Reset active rule comparisons while preserving Turtle simulations."""
@@ -491,7 +496,6 @@ class DemoRuleVariantShadowTester:
             self._action_history.pop(key, None)
         self._applied_variant_key = None
         self._transition_detector.reset()
-        self._fresh_start_cash_only = True
         self._last_report = None
 
     def seed_price_history(
@@ -614,16 +618,16 @@ class DemoRuleVariantShadowTester:
     # ──────────────────────────────────────────────────────────────────────────
 
     def _ensure_started(self, *, portfolio: PortfolioState, current_price: float) -> None:
-        initial_equity = portfolio.cash_balance + (portfolio.asset_balance * current_price)
+        initial_equity = round(portfolio.cash_balance + portfolio.asset_balance * self._liquidation_price(current_price), 2)
         if self._initial_equity is None:
             self._initial_equity = max(initial_equity, 1.0)
         for variant in self._variants:
             shadow = self._portfolios.setdefault(
                 variant.key,
                 ShadowPortfolio(
-                    cash_balance=initial_equity if self._fresh_start_cash_only else portfolio.cash_balance,
-                    asset_balance=0.0 if self._fresh_start_cash_only else portfolio.asset_balance,
-                    avg_buy_price=0.0 if self._fresh_start_cash_only else portfolio.avg_buy_price,
+                    cash_balance=initial_equity,
+                    asset_balance=0.0,
+                    avg_buy_price=0.0,
                     peak_equity=initial_equity,
                 ),
             )
@@ -631,7 +635,6 @@ class DemoRuleVariantShadowTester:
                 shadow.cycle_start_cash = shadow.cash_balance + (shadow.asset_balance * shadow.avg_buy_price)
             if shadow.cycle_returns is None:
                 shadow.cycle_returns = []
-        self._fresh_start_cash_only = False
 
     def _update_donchian_candles(self, *, price: float, recorded_at: str | None) -> set[str]:
         stamp = recorded_at or datetime.now(timezone.utc).isoformat()
@@ -724,7 +727,8 @@ class DemoRuleVariantShadowTester:
                 current_price=current_price,
             )
         shadow.last_action = action
-        equity = shadow.cash_balance + (shadow.asset_balance * current_price)
+        liquidation_price = self._liquidation_price(current_price)
+        equity = shadow.cash_balance + shadow.asset_balance * liquidation_price
         self._update_drawdown(shadow=shadow, equity=equity)
         cycle_returns = list(shadow.cycle_returns or [])
         profit_rate = (
@@ -732,7 +736,7 @@ class DemoRuleVariantShadowTester:
             if cycle_returns else 0.0
         )
         open_return_rate = (
-            (current_price - shadow.avg_buy_price) / shadow.avg_buy_price
+            (liquidation_price - shadow.avg_buy_price) / shadow.avg_buy_price
             if shadow.asset_balance > 0 and shadow.avg_buy_price > 0 else 0.0
         )
         curve = self._equity_history.setdefault(variant.key, [])
@@ -1663,6 +1667,9 @@ class DemoRuleVariantShadowTester:
     # Shadow portfolio simulation
     # ──────────────────────────────────────────────────────────────────────────
 
+    def _liquidation_price(self, price: float) -> float:
+        return price * (1 - self._execution_drag) * (1 - self._trading_fee_rate)
+
     def _maybe_shadow_buy(
         self,
         *,
@@ -1680,19 +1687,24 @@ class DemoRuleVariantShadowTester:
         sized_amount = decision.sizing.buy_amount
         buy_amount = min(
             max(sized_amount * policy.buy_multiplier, 0.0),
+            sized_amount,
             shadow.cash_balance / (1 + self._trading_fee_rate),
         )
-        if buy_amount < self._order_rules.min_order_amount_krw:
+        if buy_amount <= 0 or buy_amount < self._order_rules.min_order_amount_krw:
+            return "hold"
+        fill_price = current_price * (1 + self._execution_drag)
+        quantity = floor(buy_amount / fill_price * 100_000_000) / 100_000_000
+        if quantity <= 0:
             return "hold"
         if shadow.asset_balance <= 0:
             shadow.cycle_start_cash = shadow.cash_balance
             shadow.cycle_realized_pnl = 0.0
             shadow.cycle_had_stop_loss = False
-        quantity = round(buy_amount / current_price, 8)
-        fee = buy_amount * self._trading_fee_rate
-        total_cost = (shadow.avg_buy_price * shadow.asset_balance) + buy_amount + fee
+        notional = quantity * fill_price
+        fee = round(notional * self._trading_fee_rate, 2)
+        total_cost = (shadow.avg_buy_price * shadow.asset_balance) + notional + fee
         shadow.asset_balance = round(shadow.asset_balance + quantity, 8)
-        shadow.cash_balance = round(shadow.cash_balance - buy_amount - fee, 2)
+        shadow.cash_balance = round(shadow.cash_balance - notional - fee, 2)
         shadow.avg_buy_price = 0.0 if shadow.asset_balance <= 0 else total_cost / shadow.asset_balance
         shadow.holding_ticks = 0
         return "buy"
@@ -1716,9 +1728,8 @@ class DemoRuleVariantShadowTester:
         is_bear_market = decision.regime.market_state == "bear" and not is_donchian
         time_exit = (
             not is_donchian
-            and
-            shadow.holding_ticks >= self.SCALPING_MAX_HOLD_TICKS
-            and profit_pct >= (self._trading_fee_rate * 2) + 0.0003
+            and shadow.holding_ticks >= self.SCALPING_MAX_HOLD_TICKS
+            and self._liquidation_price(current_price) >= shadow.avg_buy_price * (1 + 0.0003)
         )
         should_exit = (
             (profit_pct >= policy.take_profit_pct and not is_donchian)
@@ -1735,14 +1746,15 @@ class DemoRuleVariantShadowTester:
         if policy.forced_sell or is_bear_market:
             base_sell_ratio = max(base_sell_ratio, 0.80)
         sell_ratio = 1.0 if is_donchian else min(max(base_sell_ratio * policy.sell_multiplier, 0.1), 1.0)
+        fill_price = current_price * (1 - self._execution_drag)
         resolved_exit = self._order_rules.resolve_exit_quantity(
-            quantity=shadow.asset_balance, current_price=current_price, requested_exit_ratio=sell_ratio,
+            quantity=shadow.asset_balance, current_price=fill_price, requested_exit_ratio=sell_ratio,
         )
         quantity = resolved_exit["quantity"]
         if quantity <= 0:
             return "hold"
-        proceeds = quantity * current_price
-        fee = proceeds * self._trading_fee_rate
+        proceeds = quantity * fill_price
+        fee = round(proceeds * self._trading_fee_rate, 2)
         cost_basis = shadow.avg_buy_price * quantity
         pnl = proceeds - fee - cost_basis
         shadow.cash_balance = round(shadow.cash_balance + proceeds - fee, 2)
@@ -1773,6 +1785,7 @@ class DemoRuleVariantShadowTester:
             if shadow.cycle_had_stop_loss:
                 shadow.stop_loss_count += 1
             # Reset each candidate to the same starting bankroll after a round trip.
+            self._update_drawdown(shadow=shadow, equity=shadow.cash_balance)
             shadow.cash_balance = round(cycle_start_cash, 2)
             shadow.peak_equity = cycle_start_cash
             shadow.cycle_start_cash = None
