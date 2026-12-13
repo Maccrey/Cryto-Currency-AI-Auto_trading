@@ -272,6 +272,15 @@ DASHBOARD_HTML = """
     .profit-chart polyline { fill: none; stroke: var(--primary); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
     .profit-chart .market-price-line { stroke: #f97316; stroke-width: 2; stroke-dasharray: 5 4; opacity: 0.8; }
     .profit-chart .market-price-point { fill: #f97316; stroke: var(--surface); stroke-width: 2; }
+    .profit-chart .forecast-line { fill: none; stroke: #15803d; stroke-width: 3; stroke-dasharray: 1 6; stroke-linecap: round; }
+    body.dark .profit-chart .forecast-line { stroke: #4ade80; }
+    .profit-chart .forecast-divider { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 4; }
+    .profit-chart .time-caption { fill: var(--muted); font-size: 12px; }
+    .chart-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 6px 0; font-size: 12px; }
+    .chart-keys span::before { content: ""; display: inline-block; width: 20px; margin-right: 5px; vertical-align: middle; border-top: 3px solid var(--primary); }
+    .chart-keys .price-key::before { border-top: 2px dashed #f97316; }
+    .chart-keys .forecast-key::before { border-top: 3px dotted #15803d; }
+    body.dark .chart-keys .forecast-key::before { border-color: #4ade80; }
     .profit-chart .price-axis-label { fill: #facc15; font-size: 11px; font-weight: 800; text-anchor: end; }
     .profit-chart .axis { stroke: var(--border); stroke-width: 1; }
     .profit-chart .trade-marker { stroke: var(--surface); stroke-width: 2; cursor: help; }
@@ -389,7 +398,8 @@ DASHBOARD_HTML = """
   <section class="card">
     <h2>24시간 수익률</h2>
     <div id="chartPositionPnl" class="chart-position-pnl neutral">보유 포지션 없음</div>
-    <svg id="profitRateChart" class="profit-chart" viewBox="0 0 720 180" role="img" aria-label="24시간 수익률 선그래프"></svg>
+    <div class="chart-keys"><span>총자산 수익률</span><span class="price-key">실제 시장 가격</span><span class="forecast-key" id="chartForecastLabel">3분 예상 가격 (추세 지속 가정) · 대기</span></div>
+    <svg id="profitRateChart" class="profit-chart" viewBox="0 0 720 180" role="img" aria-label="최근 24시간 수익률 및 시장 가격과 향후 3분 예상 가격"></svg>
     <div id="profitRateChartSub" class="sub">-</div>
     <div class="goal-progress" aria-label="일일 목표 달성률">
       <div id="dailyGoalProgressTrack" class="goal-progress-track" role="progressbar" aria-label="일일 목표 달성률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="dailyGoalProgressFill" class="goal-progress-fill"></div></div>
@@ -687,34 +697,10 @@ function changeClass(value) {
   return "price-flat";
 }
 
-function trendBadgeClass(trend) {
-  if (trend === "UP") return "trend-up";
-  if (trend === "DOWN") return "trend-down";
+function trendBadgeClass(marketState) {
+  if (marketState === "bull") return "trend-up";
+  if (marketState === "bear") return "trend-down";
   return "trend-flat";
-}
-
-function deriveTrendStreak(market) {
-  const history = Array.isArray(market.history) ? market.history : [];
-  const prices = history
-    .map((item) => Number(item.price))
-    .filter((value) => !Number.isNaN(value));
-  if (market.current_price !== undefined && Number(market.current_price) !== prices[prices.length - 1]) {
-    prices.push(Number(market.current_price));
-  }
-  if (prices.length < 2) {
-    const trend = market.state_label || "FLAT";
-    return {trend, count: prices.length ? 1 : 0};
-  }
-  const lastDiff = prices[prices.length - 1] - prices[prices.length - 2];
-  const trend = lastDiff > 0 ? "UP" : lastDiff < 0 ? "DOWN" : "FLAT";
-  let count = 1;
-  for (let index = prices.length - 2; index > 0; index -= 1) {
-    const diff = prices[index] - prices[index - 1];
-    const currentTrend = diff > 0 ? "UP" : diff < 0 ? "DOWN" : "FLAT";
-    if (currentTrend !== trend) break;
-    count += 1;
-  }
-  return {trend, count};
 }
 
 function severityClass(severity) {
@@ -1231,8 +1217,12 @@ function deriveInvestmentValue(summary, market) {
 function renderProfitRateChart(points, executions = [], market = {}, dailyGoal = {}, unrealizedPnl = 0, coinBalance = 0) {
   const svg = document.getElementById("profitRateChart");
   const sub = document.getElementById("profitRateChartSub");
+  const {startTime, endTime, timeSpan} = profitChartDomain();
   const data = Array.isArray(points)
-    ? points.filter((item) => Number.isFinite(Number(item.profit_rate)) && item.recorded_at)
+    ? points.filter((item) => {
+      const t = Date.parse(item.recorded_at);
+      return t >= startTime && t <= endTime && item.profit_rate != null && Number.isFinite(Number(item.profit_rate));
+    })
     : [];
   const positionPnl = document.getElementById("chartPositionPnl");
   const heldAmount = Number(coinBalance || 0);
@@ -1248,50 +1238,54 @@ function renderProfitRateChart(points, executions = [], market = {}, dailyGoal =
   const values = data.length ? data.map((item) => Number(item.profit_rate)) : [0];
   const minValue = Math.min(...values, -0.001);
   const maxValue = Math.max(...values, 0.001);
-  const span = Math.max(maxValue - minValue, 0.001);
-  const width = 672;
-  const height = 128;
+  const span = maxValue - minValue;
   const left = 24;
   const top = 24;
-  const {startTime, endTime, timeSpan} = profitChartDomain(data, executions, market);
-  const coords = data.map((item, index) => {
-    const timestamp = new Date(item.recorded_at).getTime();
-    const x = Number.isFinite(timestamp)
-      ? left + ((timestamp - startTime) / timeSpan) * width
-      : left + (data.length <= 1 ? width : (index / (data.length - 1)) * width);
-    const y = top + height - ((Number(item.profit_rate) - minValue) / span) * height;
-    return `${number(x, 1)},${number(y, 1)}`;
-  }).join(" ");
-  const zeroY = top + height - ((0 - minValue) / span) * height;
-  const marketPriceLine = buildMarketPriceLine({
-    market,
-    startTime,
-    endTime,
-    timeSpan,
-    left,
-    top,
-    width,
-    height
+  const height = 128;
+  const historyRight = 572;
+  const forecastRight = 696;
+  const timeX = (timestamp) => left + (timestamp - startTime) / timeSpan * (historyRight - left);
+  const returnY = (rate) => top + height - (rate - minValue) / span * height;
+  const pricePoints = marketPricePoints(market, startTime, endTime);
+  const trades = chartTradeEvents(data, executions).filter((trade) => {
+    const t = Date.parse(trade.recorded_at);
+    return t >= startTime && t <= endTime;
   });
-  const markers = buildProfitTradeMarkers({
-    executions,
-    data,
-    market,
-    startTime,
-    endTime,
-    timeSpan,
-    minValue,
-    span,
-    left,
-    top,
-    width,
-    height
-  });
+  const forecast = chartPriceForecast(market, pricePoints, endTime);
+  const plottedPrices = pricePoints.map((point) => point.price).concat(
+    trades.map((trade) => Number(trade.filled_price)).filter((value) => Number.isFinite(value) && value > 0)
+  );
+  if (forecast) plottedPrices.push(forecast.end_price);
+  const low = plottedPrices.length ? Math.min(...plottedPrices) : 0;
+  const high = plottedPrices.length ? Math.max(...plottedPrices) : 0;
+  const priceY = (value) => high === low ? top + height / 2 : top + height * (high - value) / (high - low);
+  const coords = data.map((item) =>
+    `${timeX(Date.parse(item.recorded_at)).toFixed(1)},${returnY(Number(item.profit_rate)).toFixed(1)}`
+  ).join(" ");
   const profitLine = coords ? `<polyline points="${coords}"></polyline>` : "";
-  svg.innerHTML = `<line class="axis" x1="24" y1="${number(zeroY, 1)}" x2="696" y2="${number(zeroY, 1)}"></line>${profitLine}${marketPriceLine}${markers}`;
+  const marketPriceLine = buildMarketPriceLine(pricePoints, timeX, priceY);
+  const markers = buildProfitTradeMarkers(trades, data, pricePoints, timeX, priceY);
+  const forecastLine = forecast
+    ? `<line class="forecast-line" x1="${timeX(forecast.timestamp).toFixed(1)}" y1="${priceY(forecast.start_price).toFixed(1)}" x2="${forecastRight}" y2="${priceY(forecast.end_price).toFixed(1)}"><title>추세 지속 가정 · 3분 후 ${price(forecast.end_price)}</title></line>`
+    : "";
+  const priceLabels = !plottedPrices.length ? "" : (high === low ? [low] : [high, low]).map((value) =>
+    `<text class="price-axis-label" x="${historyRight - 5}" y="${priceY(value) - 4}">${number(value, 4)}</text>`
+  ).join("");
+  svg.innerHTML = `<line class="axis" x1="${left}" y1="${returnY(0)}" x2="${historyRight}" y2="${returnY(0)}"></line>
+    <line class="forecast-divider" x1="${historyRight}" y1="${top}" x2="${historyRight}" y2="${top + height}"></line>
+    ${profitLine}${marketPriceLine}${markers}${forecastLine}${priceLabels}
+    <text class="time-caption" x="${left}" y="173">최근 24시간 · 실제</text>
+    <text class="time-caption" x="${forecastRight}" y="173" text-anchor="end">향후 3분 · 예상</text>`;
+  const forecastLabel = document.getElementById("chartForecastLabel");
+  if (forecast) {
+    const direction = forecast.end_price > forecast.start_price ? "상승" : forecast.end_price < forecast.start_price ? "하락" : "횡보";
+    forecastLabel.textContent = `3분 예상 가격 (추세 지속 가정) · ${direction} ${price(forecast.end_price)}`;
+  } else {
+    forecastLabel.textContent = "3분 예상 가격 (추세 지속 가정) · 대기";
+  }
   const latest = data.length ? values[values.length - 1] : null;
   const target = Number(dailyGoal.target_return_rate || 0.001);
-  const priceSummary = marketPriceSummary(market, startTime, endTime);
+  const priceSummary = marketPriceSummary(pricePoints);
   sub.textContent = data.length
     ? `최근 총자산 수익률 ${percent(latest)} / 일 목표 +${(target * 100).toFixed(2)}%${priceSummary ? ` / 가격 ${priceSummary}` : ""}`
     : `최근 24시간 수익률 데이터가 아직 없습니다.${priceSummary ? ` / 가격 ${priceSummary}` : ""}`;
@@ -1315,60 +1309,31 @@ function renderProfitRateChart(points, executions = [], market = {}, dailyGoal =
     : "기준 투자금을 확인할 수 없어 목표 달성률을 계산하지 못했습니다.";
 }
 
-function profitChartDomain(data, executions, market) {
-  const times = [];
-  data.forEach((item) => {
-    const timestamp = new Date(item.recorded_at).getTime();
-    if (Number.isFinite(timestamp)) times.push(timestamp);
-  });
-  const history = Array.isArray(market.history) ? market.history : [];
-  history.forEach((item) => {
-    const timestamp = new Date(item.recorded_at).getTime();
-    if (Number.isFinite(timestamp)) times.push(timestamp);
-  });
-  const currentTimestamp = new Date(market.recorded_at).getTime();
-  if (Number.isFinite(currentTimestamp)) times.push(currentTimestamp);
-  const filled = Array.isArray(executions) ? executions : [];
-  filled.forEach((item) => {
-    const timestamp = new Date(item.recorded_at).getTime();
-    if (Number.isFinite(timestamp)) times.push(timestamp);
-  });
-  const endTime = Math.max(...times, Date.now());
+function profitChartDomain() {
+  const endTime = Date.now();
   const timeSpan = 24 * 60 * 60 * 1000;
   return {startTime: endTime - timeSpan, endTime, timeSpan};
 }
 
-function buildMarketPriceLine({market, startTime, endTime, timeSpan, left, top, width, height}) {
-  const points = marketPricePoints(market, startTime, endTime);
-  if (!points.length) return "";
-  points.sort((leftItem, rightItem) => leftItem.timestamp - rightItem.timestamp);
-  const displayDomain = marketPriceDisplayDomain(points, startTime, endTime, timeSpan);
-  const prices = points.map((item) => item.price);
-  const minPrice = Math.min(...prices);
-  const maxPrice = Math.max(...prices);
-  const flatPrice = maxPrice === minPrice;
-  const priceSpan = Math.max(maxPrice - minPrice, Math.max(maxPrice * 0.001, 1));
-  const coords = points.map((item) => {
-    const x = left + ((item.timestamp - displayDomain.startTime) / displayDomain.timeSpan) * width;
-    const y = flatPrice ? top + (height / 2) : top + height - ((item.price - minPrice) / priceSpan) * height;
-    return `${number(x, 1)},${number(y, 1)}`;
-  }).join(" ");
-  const labels = `<text class="price-axis-label" x="${left + width}" y="${top + 12}">${number(maxPrice, 0)}</text><text class="price-axis-label" x="${left + width}" y="${top + height - 4}">${number(minPrice, 0)}</text>`;
-  if (points.length < 2) {
-    return `<circle class="market-price-point" cx="${number(left + width, 1)}" cy="${number(top + height / 2, 1)}" r="4"><title>업비트 현재가 ${price(maxPrice)}</title></circle>${labels}`;
-  }
-  return `<polyline class="market-price-line" points="${coords}"><title>업비트 실제 가격 흐름 ${price(minPrice)} ~ ${price(maxPrice)}</title></polyline>${labels}`;
+function chartPriceForecast(market, points, now) {
+  const forecast = market.price_forecast;
+  const latest = points[points.length - 1];
+  const timestamp = Date.parse(market.recorded_at);
+  if (!forecast || !latest || forecast.horizon_seconds !== 180 ||
+      !Number.isFinite(forecast.end_price) || forecast.end_price <= 0 ||
+      latest.timestamp !== timestamp || now < timestamp || now - timestamp > 90_000 ||
+      forecast.start_price !== latest.price || forecast.start_price !== market.current_price) return null;
+  return {...forecast, timestamp};
 }
 
-function marketPriceDisplayDomain(points, startTime, endTime, timeSpan) {
-  if (points.length < 2) return {startTime, endTime, timeSpan};
-  const firstTime = points[0].timestamp;
-  const lastTime = points[points.length - 1].timestamp;
-  const observedSpan = Math.max(lastTime - firstTime, 1);
-  if (observedSpan < timeSpan * 0.5) {
-    return {startTime: firstTime, endTime: lastTime, timeSpan: observedSpan};
+function buildMarketPriceLine(points, timeX, priceY) {
+  if (!points.length) return "";
+  if (points.length === 1) {
+    const point = points[0];
+    return `<circle class="market-price-point" cx="${timeX(point.timestamp).toFixed(1)}" cy="${priceY(point.price).toFixed(1)}" r="4"><title>시장 가격 ${price(point.price)}</title></circle>`;
   }
-  return {startTime, endTime, timeSpan};
+  const coords = points.map((point) => `${timeX(point.timestamp).toFixed(1)},${priceY(point.price).toFixed(1)}`).join(" ");
+  return `<polyline class="market-price-line" points="${coords}"><title>실제 시장 가격</title></polyline>`;
 }
 
 function marketPricePoints(market, startTime, endTime) {
@@ -1388,16 +1353,16 @@ function marketPricePoints(market, startTime, endTime) {
       points.push({recorded_at: market.recorded_at, timestamp: currentTimestamp, price: currentPrice});
     }
   }
-  return points;
+  return points.sort((a, b) => a.timestamp - b.timestamp);
 }
 
-function marketPriceSummary(market, startTime, endTime) {
-  const prices = marketPricePoints(market, startTime, endTime).map((item) => item.price);
+function marketPriceSummary(points) {
+  const prices = points.map((item) => item.price);
   if (!prices.length) return "";
   return `${price(Math.min(...prices))}~${price(Math.max(...prices))}`;
 }
 
-function buildProfitTradeMarkers({executions, data, market, startTime, endTime, timeSpan, minValue, span, left, top, width, height}) {
+function chartTradeEvents(data, executions) {
   const seriesMarkers = (Array.isArray(data) ? data : [])
     .filter((item) => item.recorded_at && ["buy", "sell", "stop_loss"].includes(item.trade_type))
     .map((item) => ({
@@ -1417,17 +1382,12 @@ function buildProfitTradeMarkers({executions, data, market, startTime, endTime, 
   const filled = history
     .filter((item) => item.status === "filled" && item.recorded_at && ["buy", "sell"].includes(item.side))
     .filter((item) => !seen.has(`${item.recorded_at}|${item.side}|${item.is_stop_loss ? "stop" : "regular"}`));
-  const pricePoints = marketPricePoints(market || {}, startTime, endTime)
-    .sort((leftItem, rightItem) => leftItem.timestamp - rightItem.timestamp);
-  if (!pricePoints.length) return "";
-  const displayDomain = marketPriceDisplayDomain(pricePoints, startTime, endTime, timeSpan);
-  const prices = pricePoints.map((item) => item.price);
-  const minPrice = Math.min(...prices);
-  const maxPrice = Math.max(...prices);
-  const priceSpan = Math.max(maxPrice - minPrice, Math.max(maxPrice * 0.001, 1));
-  return [...seriesMarkers, ...filled].map((execution) => {
-    const timestamp = new Date(execution.recorded_at).getTime();
-    if (!Number.isFinite(timestamp) || timestamp < startTime || timestamp > endTime) return "";
+  return [...seriesMarkers, ...filled];
+}
+
+function buildProfitTradeMarkers(trades, data, pricePoints, timeX, priceY) {
+  return trades.map((execution) => {
+    const timestamp = Date.parse(execution.recorded_at);
     // Plot fills on the same live market-price path, not on the return axis.
     const nearest = nearestProfitPoint(data, timestamp);
     const profitRate = profitRateAtTime(data, timestamp)
@@ -1439,10 +1399,8 @@ function buildProfitTradeMarkers({executions, data, market, startTime, endTime, 
       ? executionPrice
       : marketPriceAtTime(pricePoints, timestamp);
     if (!Number.isFinite(markerPrice)) return "";
-    const x = left + ((timestamp - displayDomain.startTime) / displayDomain.timeSpan) * width;
-    const y = maxPrice === minPrice
-      ? top + (height / 2)
-      : top + height - ((markerPrice - minPrice) / priceSpan) * height;
+    const x = timeX(timestamp);
+    const y = priceY(markerPrice);
     const markerClass = execution.is_stop_loss ? "stop-loss" : execution.side;
     const radius = execution.side === "buy" ? 5.5 : 5;
     const title = escapeHtml(profitMarkerTitle(execution, profitRate));
@@ -1884,27 +1842,30 @@ function renderDashboard(data) {
   const profileLabel = summary.trading_profile_label || summary.trading_profile || "단타";
   const modeDescription = summary.trading_mode === "live" ? "실제 주문 모드입니다. API 키와 리스크 상태를 계속 확인하세요." : "데모 주문 모드입니다. API 키 없이 학습과 검증을 진행합니다.";
   setLinesWithTitle("modeSub", [modeDescription, `투자성향: ${profileLabel}`]);
-  const trendStreak = deriveTrendStreak(market);
   const marketLabel = displayMarket(market.market);
   const upbitChangeRate = market.signed_change_rate ?? market.recent_change_pct;
   const priceText = market.current_price === undefined ? "데이터 없음" : `${price(market.current_price)} (${percent(upbitChangeRate)})`;
   const changeText = market.current_price === undefined ? "-" : `(${percent(upbitChangeRate)})`;
-  const rangeText = market.market_state === "box" && market.box_range_low !== null && market.box_range_high !== null
-    ? `<span class="box-range-line">박스권 하단 ${price(market.box_range_low)} / 상단 ${price(market.box_range_high)}</span>`
+  const waitingForTrend = ["insufficient_price_history", "ticker_reference"].includes(market.market_state_source);
+  const cardState = waitingForTrend ? null : market.market_state;
+  const trendLabel = cardState && market.market_state_label ? market.market_state_label : "판정 대기";
+  const rangeText = cardState === "box" &&
+    Number.isFinite(market.box_range_low) && Number.isFinite(market.box_range_high) &&
+    market.box_range_low > 0 && market.box_range_high > market.box_range_low
+    ? `박스권 하단 ${price(market.box_range_low)} / 상단 ${price(market.box_range_high)}`
     : "";
-  const trendText = market.current_price === undefined
-    ? "거래량 데이터가 아직 없습니다."
-    : `${market.market_state_label || "박스권"}${market.market_state === "box" && market.box_range_low !== null && market.box_range_high !== null ? ` 하단 ${price(market.box_range_low)} / 상단 ${price(market.box_range_high)}` : ""}`;
   setTextWithTitle("priceMarket", marketLabel);
   setFlipTextWithTitle("priceMetric", market.current_price === undefined ? "데이터 없음" : price(market.current_price));
   setHtmlWithTitle("priceChange", `<span class="${changeClass(upbitChangeRate)}">${changeText}</span>`, priceText);
-  setHtmlWithTitle(
-    "priceSub",
-    market.current_price === undefined
-      ? trendText
-      : `<span class="badge ${trendBadgeClass(trendStreak.trend)}">${market.market_state_label || "박스권"}</span>${rangeText}`,
-    trendText
-  );
+  if (market.current_price == null) {
+    setTextWithTitle("priceSub", "시세 데이터 대기 중");
+  } else {
+    const badge = `<span class="badge ${trendBadgeClass(cardState)}">${escapeHtml(trendLabel)}</span>`;
+    setHtmlWithTitle(
+      "priceSub", badge + (rangeText ? `<span class="box-range-line">${rangeText}</span>` : ""),
+      [trendLabel, rangeText].filter(Boolean).join(" ")
+    );
+  }
   const investment = deriveInvestmentValue(summary, market);
   setFlipTextWithTitle("capitalMetric", `${number(investment.total, 0)} KRW`);
   setLinesWithTitle("capitalSub", investment.lines);

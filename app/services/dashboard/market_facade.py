@@ -4,6 +4,7 @@ from typing import Any, Protocol
 
 from app.services.dashboard.market import DashboardMarketService
 from app.services.market.store import MarketPriceStore
+from app.services.market.trend import MarketTrendClassifier
 
 
 class CurrentPriceProvider(Protocol):
@@ -12,8 +13,6 @@ class CurrentPriceProvider(Protocol):
 
 class DashboardMarketFacade:
     """Provide dashboard-oriented market responses from market state."""
-
-    TREND_HISTORY_LIMIT = 60
 
     def __init__(
         self,
@@ -38,7 +37,7 @@ class DashboardMarketFacade:
             history=history,
             market_price_store=self._market_price_store,
             reference_change_pct=self._latest_ticker_meta.get("signed_change_rate"),
-            trend_history=full_history[-self.TREND_HISTORY_LIMIT :],
+            trend_history=full_history[-MarketTrendClassifier.STATE_LOOKBACK_POINTS :],
         )
         if market is None:
             return {

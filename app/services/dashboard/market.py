@@ -24,6 +24,7 @@ class DashboardMarket:
     learning_sample_count: int = 0
     learning_confidence: float = 0.0
     market_state_source: str = "price_history"
+    price_forecast: dict[str, float] | None = None
 
 
 class DashboardChartFeed:
@@ -74,6 +75,13 @@ class DashboardMarketSummaryFeed:
         state_label = self._derive_state_label(recent_change_pct)
         state_message = self._derive_state_message(recent_change_pct)
         severity = self._derive_severity(recent_change_pct)
+        forecast = None
+        if trend.forecast_change_3m is not None:
+            forecast = {
+                "horizon_seconds": MarketTrendClassifier.FORECAST_SECONDS,
+                "start_price": snapshot.price,
+                "end_price": snapshot.price * (1 + trend.forecast_change_3m),
+            }
 
         return DashboardMarket(
             market=snapshot.market,
@@ -94,6 +102,7 @@ class DashboardMarketSummaryFeed:
             learning_sample_count=trend.learning_sample_count,
             learning_confidence=trend.learning_confidence,
             market_state_source=trend.source,
+            price_forecast=forecast,
         )
 
     @staticmethod
@@ -102,6 +111,8 @@ class DashboardMarketSummaryFeed:
         if not payload.get("learning_sample_count"):
             payload.pop("learning_sample_count", None)
             payload.pop("learning_confidence", None)
+        if market.price_forecast is None:
+            payload.pop("price_forecast", None)
         return payload
 
     @staticmethod

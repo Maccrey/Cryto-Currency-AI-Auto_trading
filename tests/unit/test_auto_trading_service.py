@@ -939,7 +939,7 @@ def test_auto_trading_service_blocks_relaxed_weak_entry_in_sideways_market(tmp_p
     assert result["status"] == "blocked"
     assert result["reason"] == "AUTO_MIN_SIGNAL_LEVEL"
     assert result["signal_level"] == "weak"
-    assert result["market_state"] == "bull"
+    assert result["market_state"] == "box"
     assert result["buy_amount"] == 0.0
 
 
