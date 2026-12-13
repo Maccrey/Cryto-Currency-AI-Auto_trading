@@ -1,3 +1,5 @@
+from unittest.mock import Mock
+
 from app.services.dashboard.market import (
     DashboardChartFeed,
     DashboardMarketService,
@@ -5,6 +7,7 @@ from app.services.dashboard.market import (
 )
 from app.services.dashboard.market_facade import DashboardMarketFacade
 from app.services.market.store import MarketPriceStore
+from app.services.market.trend import MarketTrendClassifier
 from app.services.market.upbit_ticker import UpbitTickerSnapshot
 
 
@@ -190,6 +193,25 @@ def test_dashboard_market_facade_falls_back_to_price_history_when_ticker_change_
     assert payload["summary"]["market_state_source"] == "price_history"
 
 
+def test_dashboard_market_facade_keeps_classifier_window_independent_of_chart_limit() -> None:
+    classifier = Mock(wraps=MarketTrendClassifier())
+    store = MarketPriceStore()
+    for i in range(MarketTrendClassifier.STATE_LOOKBACK_POINTS + 10):
+        store.save(market="KRW-XRP", price=1900.0 + i)
+    facade = DashboardMarketFacade(
+        market="KRW-XRP",
+        market_price_store=store,
+        dashboard_market_service=DashboardMarketService(trend_classifier=classifier),
+    )
+
+    payload = facade.build_current_response(history_limit=2)
+
+    assert len(payload["summary"]["history"]) == 2
+    assert classifier.classify.call_args.kwargs["history"] == store.list_history(
+        "KRW-XRP", limit=MarketTrendClassifier.STATE_LOOKBACK_POINTS,
+    )
+
+
 def test_dashboard_market_facade_uses_unsampled_recent_history_for_market_state() -> None:
     prices = [1900.0 + index for index in range(120)]
     prices.extend([2040.0, 2037.0, 2034.0])
@@ -218,10 +240,11 @@ def test_dashboard_market_facade_uses_unsampled_recent_history_for_market_state(
     payload = facade.build_current_response(history_limit=20)
 
     assert len(payload["summary"]["history"]) == 20
-    assert payload["summary"]["recent_change_pct"] == -0.0044
-    assert payload["summary"]["market_state"] == "bear"
-    assert payload["summary"]["market_state_label"] == "하락장"
-    assert payload["summary"]["market_state_source"] == "price_history"
+    # The last three prices pull back within the preceding two-minute rise.
+    assert payload["summary"]["recent_change_pct"] > 0
+    assert payload["summary"]["market_state"] == "bull"
+    assert payload["summary"]["market_state_label"] == "상승장"
+    assert payload["summary"]["market_state_source"] == "directional_price_history"
 
 
 def test_dashboard_market_facade_returns_current_price_change_and_history() -> None:
@@ -365,3 +388,28 @@ def test_dashboard_market_facade_marks_downtrend_as_warning() -> None:
     assert payload["summary"]["state_label"] == "DOWN"
     assert payload["summary"]["state_message"] == "최근 구간 기준 하락 흐름입니다."
     assert payload["summary"]["severity"] == "warning"
+
+
+def test_dashboard_price_forecast_uses_observed_price_and_keeps_chart_history_measured() -> None:
+    store = MarketPriceStore()
+    facade = DashboardMarketFacade(
+        market="KRW-XRP", market_price_store=store, dashboard_market_service=DashboardMarketService(),
+    )
+    store.save_at(market="KRW-XRP", price=1000.0, recorded_at="2026-01-01T00:00:00+09:00")
+    loading = facade.build_current_response(history_limit=2)["summary"]
+    assert loading["current_price"] == 1000.0
+    assert loading.get("price_forecast") is None
+
+    for elapsed in range(3, 721, 3):
+        store.save_at(
+            market="KRW-XRP", price=1000.0 + elapsed / 60.0,
+            recorded_at=f"2026-01-01T00:{elapsed // 60:02d}:{elapsed % 60:02d}+09:00",
+        )
+    summary = facade.build_current_response(history_limit=2)["summary"]
+    forecast = summary["price_forecast"]
+    assert forecast["start_price"] == summary["current_price"] == 1012.0
+    assert forecast["horizon_seconds"] == 180
+    assert 2.7 <= forecast["end_price"] - forecast["start_price"] <= 3.3
+    assert len(summary["history"]) == 2
+    assert summary["history"][-1]["price"] == summary["current_price"]
+    assert summary["history"][-1]["recorded_at"] == summary["recorded_at"]

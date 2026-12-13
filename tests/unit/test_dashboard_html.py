@@ -3,8 +3,14 @@ from app.api.routes.settings import SETTINGS_HTML
 
 
 def test_dashboard_price_card_labels_market_state_and_box_range() -> None:
-    assert "market.market_state === \"box\"" in DASHBOARD_HTML
-    assert "${market.market_state_label || \"박스권\"}" in DASHBOARD_HTML
+    assert '["insufficient_price_history", "ticker_reference"].includes(market.market_state_source)' in DASHBOARD_HTML
+    assert 'const cardState = waitingForTrend ? null : market.market_state' in DASHBOARD_HTML
+    assert 'cardState === "box"' in DASHBOARD_HTML
+    assert 'market.market_state_label : "판정 대기"' in DASHBOARD_HTML
+    assert 'trendBadgeClass(cardState)' in DASHBOARD_HTML
+    assert 'if (marketState === "bull") return "trend-up"' in DASHBOARD_HTML
+    assert 'if (marketState === "bear") return "trend-down"' in DASHBOARD_HTML
+    assert 'Number.isFinite(market.box_range_low) && Number.isFinite(market.box_range_high)' in DASHBOARD_HTML
     assert "박스권 하단 ${price(market.box_range_low)} / 상단 ${price(market.box_range_high)}" in DASHBOARD_HTML
 
 
@@ -15,7 +21,6 @@ def test_dashboard_includes_24h_profit_rate_chart() -> None:
     assert "buildMarketPriceLine" in DASHBOARD_HTML
     assert "profitChartDomain" in DASHBOARD_HTML
     assert "marketPricePoints" in DASHBOARD_HTML
-    assert "marketPriceDisplayDomain" in DASHBOARD_HTML
     assert "marketPriceSummary" in DASHBOARD_HTML
     assert "profitMarkerTitle" in DASHBOARD_HTML
     assert "formatSignalLevel" in DASHBOARD_HTML
@@ -33,7 +38,14 @@ def test_dashboard_includes_24h_profit_rate_chart() -> None:
     assert "profitRateAtTime(data, timestamp)" in DASHBOARD_HTML
     assert "최근 24시간 수익률 데이터가 아직 없습니다.${priceSummary ? ` / 가격 ${priceSummary}` : \"\"}" in DASHBOARD_HTML
     assert "${profitLine}${marketPriceLine}${markers}" in DASHBOARD_HTML
-    assert "observedSpan < timeSpan * 0.5" in DASHBOARD_HTML
+    assert '향후 3분 · 예상' in DASHBOARD_HTML
+    assert '최근 24시간 · 실제' in DASHBOARD_HTML
+    assert '3분 예상 가격 (추세 지속 가정)' in DASHBOARD_HTML
+    assert 'class="forecast-divider"' in DASHBOARD_HTML
+    assert 'class="forecast-line"' in DASHBOARD_HTML
+    assert 'chartPriceForecast(market, pricePoints, endTime)' in DASHBOARD_HTML
+    assert 'priceY(forecast.start_price)' in DASHBOARD_HTML
+    assert 'priceY(forecast.end_price)' in DASHBOARD_HTML
     assert 'class="trade-marker ${markerClass}"' in DASHBOARD_HTML
     assert 'item.trade_type === "buy" ? "buy" : "sell"' in DASHBOARD_HTML
     assert 'POST_SELL_REENTRY_EDGE_REQUIRED' in DASHBOARD_HTML

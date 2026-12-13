@@ -174,6 +174,8 @@ class HistoricalMarketBootstrapService:
             learning_events=[],
             reference_change_pct=None,
         )
+        # Hourly candles alone cannot establish the price card's intraday regime.
+        has_local_trend = trend.source != "insufficient_price_history"
         history = self._market_price_store.list_history(self._market, limit=288)
         price_window = [item.price for item in history]
         return {
@@ -191,8 +193,8 @@ class HistoricalMarketBootstrapService:
             "history_count": len(price_window),
             "price_window_low": min(price_window) if price_window else None,
             "price_window_high": max(price_window) if price_window else None,
-            "market_state": trend.market_state,
-            "market_state_label": trend.market_state_label,
+            "market_state": trend.market_state if has_local_trend else None,
+            "market_state_label": trend.market_state_label if has_local_trend else None,
             "box_range_low": trend.box_range_low,
             "box_range_high": trend.box_range_high,
             "market_state_recent_change_pct": trend.recent_change_pct,

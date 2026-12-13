@@ -79,7 +79,7 @@ def test_historical_market_bootstrap_records_observations_and_seeds_price_histor
 
     assert result["candle_count"] == 3
     assert result["written_observation_count"] == 3
-    assert result["latest_market_state"] == "bull"
+    assert result["latest_market_state"] is None
     assert provider.calls == [{"market": "KRW-XRP", "count": 72}]
     assert [item.price for item in price_store.list_history("KRW-XRP")] == [100.0, 101.0, 102.0]
     rows = [
@@ -87,7 +87,8 @@ def test_historical_market_bootstrap_records_observations_and_seeds_price_histor
         for line in (tmp_path / "market-observations.jsonl").read_text(encoding="utf-8").splitlines()
     ]
     assert rows[-1]["source"] == "upbit_3d_bootstrap"
-    assert rows[-1]["market_state"] == "bull"
+    assert rows[-1]["market_state"] is None
+    assert rows[-1]["market_state_source"] == "insufficient_price_history"
     assert learning_service.recent_events(limit=1)[0].event_name == "market_history_bootstrapped"
 
     second_result = service.bootstrap()
