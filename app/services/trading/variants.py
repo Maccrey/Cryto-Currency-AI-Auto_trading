@@ -42,6 +42,7 @@ from typing import Iterable
 
 from app.services.execution.costs import estimated_execution_drag
 from app.services.execution.rules import UpbitOrderRules
+from app.services.market.box_range import BOX_MIN_NET_PROFIT_PCT
 from app.services.portfolio.sync import PortfolioState
 from app.services.trading.decision import TradeDecisionResult
 from app.services.trading.market_transition import MarketTransitionDetector, TransitionState
@@ -103,6 +104,7 @@ class ShadowPortfolio:
     cycle_start_cash: float | None = None
     cycle_realized_pnl: float = 0.0
     cycle_had_stop_loss: bool = False
+    stop_price: float | None = None
 
 
 class DemoRuleVariantShadowTester:
@@ -307,13 +309,13 @@ class DemoRuleVariantShadowTester:
         DemoRuleVariant(key="AB", label="룰 AB 모멘텀 확인형", description="상승 흐름과 강한 모멘텀이 동시에 확인될 때 참여해 신호 품질을 우선합니다.", buy_multiplier=1.1, sell_multiplier=0.9, take_profit_pct=0.0038, stop_loss_pct=0.0021),
         DemoRuleVariant(key="AC", label="룰 AC 변동성 축소형", description="변동성이 커지면 주문을 줄이고 안정된 구간에서 수수료 여유를 둔 짧은 거래를 비교합니다.", buy_multiplier=0.7, sell_multiplier=1.45, take_profit_pct=0.0028, stop_loss_pct=0.0016),
         DemoRuleVariant(key="AD", label="룰 AD 균형 손익비형", description="전환·추세 신호를 확인하고 손절 대비 넓은 목표 수익으로 손익비를 높입니다.", buy_multiplier=0.8, sell_multiplier=1.25, take_profit_pct=0.0036, stop_loss_pct=0.0018),
-        # Independent two-hour-candle simulations; these are never promotion candidates.
-        DemoRuleVariant(key="S", label="터틀/돈치안 1 빠른돌파", description="2시간봉 12개 고가 돌파 진입, 6개 저가 이탈 청산 시뮬레이션", buy_multiplier=0.55, sell_multiplier=1.0, take_profit_pct=0.0060, stop_loss_pct=0.0030),
-        DemoRuleVariant(key="T", label="터틀/돈치안 2 균형돌파", description="2시간봉 20개 고가 돌파 진입, 10개 저가 이탈 청산 시뮬레이션", buy_multiplier=0.50, sell_multiplier=1.0, take_profit_pct=0.0080, stop_loss_pct=0.0040),
-        DemoRuleVariant(key="U", label="터틀/돈치안 3 추세보유", description="2시간봉 30개 고가 돌파, 넓은 손절로 추세 보유 시뮬레이션", buy_multiplier=0.45, sell_multiplier=1.0, take_profit_pct=0.0120, stop_loss_pct=0.0050),
-        DemoRuleVariant(key="V", label="터틀/돈치안 4 보수돌파", description="2시간봉 40개 채널 돌파 시뮬레이션", buy_multiplier=0.40, sell_multiplier=1.0, take_profit_pct=0.0100, stop_loss_pct=0.0040),
-        DemoRuleVariant(key="W", label="터틀/돈치안 5 장기추세", description="2시간봉 55개 고가 돌파 후 추세 약화 시 청산 시뮬레이션", buy_multiplier=0.35, sell_multiplier=1.0, take_profit_pct=0.0150, stop_loss_pct=0.0060),
-        DemoRuleVariant(key="X", label="터틀/돈치안 6 초장기추세", description="2시간봉 80개 돌파 후 장기 추세 청산 시뮬레이션", buy_multiplier=0.30, sell_multiplier=1.0, take_profit_pct=0.0180, stop_loss_pct=0.0070),
+        # Independent multi-timeframe simulations; these are never promotion candidates.
+        DemoRuleVariant(key="S", label="터틀/돈치안 S (5분봉)", description="5분봉 20개 고가 돌파 매수 · 10개 저가 이탈 매도", buy_multiplier=0.55, sell_multiplier=1.0, take_profit_pct=0.0060, stop_loss_pct=0.0030),
+        DemoRuleVariant(key="T", label="터틀/돈치안 T (15분봉)", description="15분봉 20개 고가 돌파 매수 · 10개 저가 이탈 매도", buy_multiplier=0.50, sell_multiplier=1.0, take_profit_pct=0.0080, stop_loss_pct=0.0040),
+        DemoRuleVariant(key="U", label="터틀/돈치안 U (30분봉)", description="30분봉 20개 고가 돌파 매수 · 10개 저가 이탈 매도", buy_multiplier=0.45, sell_multiplier=1.0, take_profit_pct=0.0120, stop_loss_pct=0.0050),
+        DemoRuleVariant(key="V", label="터틀/돈치안 V (1시간봉)", description="1시간봉 20개 고가 돌파 매수 · 10개 저가 이탈 매도", buy_multiplier=0.40, sell_multiplier=1.0, take_profit_pct=0.0100, stop_loss_pct=0.0040),
+        DemoRuleVariant(key="W", label="터틀/돈치안 W (2시간봉)", description="2시간봉 20개 고가 돌파 매수 · 10개 저가 이탈 매도", buy_multiplier=0.35, sell_multiplier=1.0, take_profit_pct=0.0150, stop_loss_pct=0.0060),
+        DemoRuleVariant(key="X", label="터틀/돈치안 X (4시간봉)", description="4시간봉 20개 고가 돌파 매수 · 10개 저가 이탈 매도", buy_multiplier=0.30, sell_multiplier=1.0, take_profit_pct=0.0180, stop_loss_pct=0.0070),
     )
 
     def __init__(
@@ -339,9 +341,7 @@ class DemoRuleVariantShadowTester:
         self._price_history: list[float] = []
         self._donchian_candles: dict[str, list[dict[str, float | int]]] = {key: [] for key in self.DONCHIAN_KEYS}
         self._active_donchian_candle: dict[str, dict[str, float | int] | None] = {key: None for key in self.DONCHIAN_KEYS}
-        self._last_donchian_closed_candle: dict[str, dict[str, float | int] | None] = {key: None for key in self.DONCHIAN_KEYS}
         self._donchian_candle_closed_this_tick: set[str] = set()
-        self._donchian_evaluation_price: dict[str, float] = {}
         self._equity_history: dict[str, list[float]] = {}
         self._action_history: dict[str, list[str]] = {}
 
@@ -379,10 +379,7 @@ class DemoRuleVariantShadowTester:
             self._evaluate_variant(
                 variant=variant,
                 decision=decision,
-                current_price=(
-                    float(self._donchian_evaluation_price.get(variant.key) or current_price)
-                    if variant.key in self.DONCHIAN_KEYS else current_price
-                ),
+                current_price=current_price,
                 transition=transition,
                 allow_trade=(variant.key not in self.DONCHIAN_KEYS or variant.key in self._donchian_candle_closed_this_tick),
             )
@@ -479,9 +476,7 @@ class DemoRuleVariantShadowTester:
         self._price_history.clear()
         self._donchian_candles = {key: [] for key in self.DONCHIAN_KEYS}
         self._active_donchian_candle = {key: None for key in self.DONCHIAN_KEYS}
-        self._last_donchian_closed_candle = {key: None for key in self.DONCHIAN_KEYS}
         self._donchian_candle_closed_this_tick = set()
-        self._donchian_evaluation_price = {}
         self._equity_history.clear()
         self._action_history.clear()
         self._last_report = None
@@ -535,12 +530,16 @@ class DemoRuleVariantShadowTester:
                 candle["low"] = min(candle["low"], low)
                 candle["close"] = price
             buckets = sorted(grouped)
+            # An hourly seed cannot stand in for consecutive five-minute bars.
+            for index in range(len(buckets) - 1, 0, -1):
+                if buckets[index] != buckets[index - 1] + 1:
+                    buckets = buckets[index:]
+                    break
             if len(buckets) > 1:
                 self._donchian_candles[key] = [{"bucket": bucket, **grouped[bucket]} for bucket in buckets[:-1]][-100:]
             if buckets:
                 active_bucket = buckets[-1]
                 self._active_donchian_candle[key] = {"bucket": active_bucket, **grouped[active_bucket]}
-                self._donchian_evaluation_price[key] = grouped[active_bucket]["close"]
 
     def apply_selected_variant(
         self,
@@ -648,7 +647,6 @@ class DemoRuleVariantShadowTester:
             active = self._active_donchian_candle[key]
             if active is None:
                 self._active_donchian_candle[key] = {"bucket": bucket, "high": price, "low": price, "close": price}
-                self._donchian_evaluation_price[key] = price
                 continue
             active_bucket = int(active["bucket"])
             if bucket < active_bucket:
@@ -658,12 +656,12 @@ class DemoRuleVariantShadowTester:
                 active["low"] = min(float(active["low"]), price)
                 active["close"] = price
                 continue
-            closed = dict(active)
-            self._donchian_candles[key].append(closed)
-            self._donchian_candles[key] = self._donchian_candles[key][-100:]
-            self._last_donchian_closed_candle[key] = closed
-            self._donchian_evaluation_price[key] = float(closed["close"])
             self._active_donchian_candle[key] = {"bucket": bucket, "high": price, "low": price, "close": price}
+            if bucket > active_bucket + 1:
+                self._donchian_candles[key].clear()
+                continue
+            self._donchian_candles[key].append(active)
+            self._donchian_candles[key] = self._donchian_candles[key][-100:]
             closed_keys.add(key)
         return closed_keys
 
@@ -696,13 +694,7 @@ class DemoRuleVariantShadowTester:
             pass
         elif shadow.asset_balance > 0:
             shadow.holding_ticks += 1
-            stop_loss_triggered_this_tick = (
-                shadow.avg_buy_price > 0
-                and (
-                    (current_price - shadow.avg_buy_price) / shadow.avg_buy_price
-                    <= -policy.stop_loss_pct
-                )
-            )
+            stop_loss_triggered_this_tick = self._stop_triggered(shadow, policy, current_price)
             action = self._maybe_shadow_sell(
                 shadow=shadow,
                 policy=policy,
@@ -839,19 +831,22 @@ class DemoRuleVariantShadowTester:
         bu2be_confirmed = transition.bull_to_bear_confirmed
         forced_sell = False
 
-        if variant.key in {"S", "T", "U", "V", "W", "X"}:
+        if variant.key in self.DONCHIAN_KEYS:
             period = 20
-            prior = self._donchian_candles[variant.key][-period:]
+            # The just-closed candle is already appended. Its close cannot
+            # break a channel containing its own high or low.
+            candles = self._donchian_candles[variant.key]
+            closed_candle = candles[-1] if allow_trade and candles else None
+            prior = candles[-period - 1:-1] if closed_candle is not None else candles[-period:]
             prior_highs = [float(item["high"]) for item in prior]
             prior_lows = [float(item["low"]) for item in prior]
-            closed_candle = self._last_donchian_closed_candle[variant.key]
             breakout = (
-                allow_trade and closed_candle is not None and len(prior) == period
+                closed_candle is not None and len(prior) == period
                 and float(closed_candle["close"]) > max(prior_highs)
             )
             exit_window = prior_lows[-10:]
             forced_sell = (
-                allow_trade and closed_candle is not None and bool(exit_window)
+                closed_candle is not None and len(exit_window) == 10
                 and float(closed_candle["close"]) < min(exit_window)
             )
             entry_allowed = breakout
@@ -859,7 +854,7 @@ class DemoRuleVariantShadowTester:
                 variant.buy_multiplier * (0.5 if market_state == "bear" else 1.0)
                 if entry_allowed else 0.0
             )
-            if len(prior) < period:
+            if len(candles) < period:
                 action_reason = f"donchian_{self.DONCHIAN_TIMEFRAME_LABELS[variant.key]}_20_10_data_waiting"
             elif not allow_trade:
                 action_reason = f"donchian_{self.DONCHIAN_TIMEFRAME_LABELS[variant.key]}_waiting_candle"
@@ -1633,6 +1628,20 @@ class DemoRuleVariantShadowTester:
             entry_allowed = False
             buy_multiplier = 0.0
 
+        stop_loss_pct = round(
+            min(
+                max(stop_loss_pct, 0.0012),
+                max(self.SCALPING_MAX_STOP_LOSS_PCT, variant.stop_loss_pct)
+                if variant.key in self.DONCHIAN_KEYS else self.SCALPING_MAX_STOP_LOSS_PCT,
+            ),
+            6,
+        )
+        if entry_allowed and (1 + self._execution_drag) * (1 - stop_loss_pct) >= 1:
+            # Skip an entry whose estimated fill puts the current quote at
+            # or below the stop before the market has moved.
+            entry_allowed = False
+            buy_multiplier = 0.0
+            action_reason = "donchian_entry_inside_stop_buffer" if variant.key in self.DONCHIAN_KEYS else "entry_inside_stop_buffer"
         return DemoRuleVariantPolicy(
             buy_multiplier=round(max(buy_multiplier, 0.0), 4),
             sell_multiplier=round(max(sell_multiplier, 0.0), 4),
@@ -1643,15 +1652,7 @@ class DemoRuleVariantShadowTester:
                 ),
                 6,
             ),
-            stop_loss_pct=round(
-                min(
-                    max(stop_loss_pct, 0.0012),
-                    max(self.SCALPING_MAX_STOP_LOSS_PCT, variant.stop_loss_pct)
-                    if variant.key in {"S", "T", "U", "V", "W", "X"}
-                    else self.SCALPING_MAX_STOP_LOSS_PCT,
-                ),
-                6,
-            ),
+            stop_loss_pct=stop_loss_pct,
             entry_allowed=entry_allowed,
             action_reason=action_reason,
             market_state=market_state,
@@ -1669,6 +1670,13 @@ class DemoRuleVariantShadowTester:
 
     def _liquidation_price(self, price: float) -> float:
         return price * (1 - self._execution_drag) * (1 - self._trading_fee_rate)
+
+    @staticmethod
+    def _stop_triggered(shadow: ShadowPortfolio, policy: DemoRuleVariantPolicy, price: float) -> bool:
+        stop = shadow.stop_price
+        if stop is None:
+            stop = shadow.avg_buy_price * (1 - policy.stop_loss_pct)
+        return price <= stop
 
     def _maybe_shadow_buy(
         self,
@@ -1700,6 +1708,8 @@ class DemoRuleVariantShadowTester:
             shadow.cycle_start_cash = shadow.cash_balance
             shadow.cycle_realized_pnl = 0.0
             shadow.cycle_had_stop_loss = False
+            # Match the order stop's fill-price basis. Fees belong in P&L.
+            shadow.stop_price = fill_price * (1 - policy.stop_loss_pct)
         notional = quantity * fill_price
         fee = round(notional * self._trading_fee_rate, 2)
         total_cost = (shadow.avg_buy_price * shadow.asset_balance) + notional + fee
@@ -1720,10 +1730,15 @@ class DemoRuleVariantShadowTester:
         if shadow.avg_buy_price <= 0:
             return "hold"
         profit_pct = (current_price - shadow.avg_buy_price) / shadow.avg_buy_price
-        stop_loss_triggered = profit_pct <= -policy.stop_loss_pct
+        stop_loss_triggered = self._stop_triggered(shadow, policy, current_price)
         is_donchian = policy.action_reason.startswith("donchian_")
         # High box position exit: use resolved box_position
-        box_high_exit = self._resolved_box_high_exit(policy=policy)
+        net_return = self._liquidation_price(current_price) / shadow.avg_buy_price - 1
+        box_high_exit = (
+            policy.market_state == "box"
+            and self._resolved_box_high_exit(policy=policy)
+            and net_return >= max(BOX_MIN_NET_PROFIT_PCT, 2 * self._trading_fee_rate)
+        )
         # ── 하락장 즘시 전량 매도: bear 진입 시 최소 80% 이상 신속 철수 ─────
         is_bear_market = decision.regime.market_state == "bear" and not is_donchian
         time_exit = (
@@ -1732,7 +1747,7 @@ class DemoRuleVariantShadowTester:
             and self._liquidation_price(current_price) >= shadow.avg_buy_price * (1 + 0.0003)
         )
         should_exit = (
-            (profit_pct >= policy.take_profit_pct and not is_donchian)
+            (profit_pct >= policy.take_profit_pct and net_return >= self.SCALPING_MIN_NET_TARGET_PCT and not is_donchian)
             or stop_loss_triggered
             or is_bear_market
             or (box_high_exit and not is_donchian)
@@ -1745,7 +1760,7 @@ class DemoRuleVariantShadowTester:
         # Forced sell / bear market: use a higher sell ratio (80% minimum) to clear position
         if policy.forced_sell or is_bear_market:
             base_sell_ratio = max(base_sell_ratio, 0.80)
-        sell_ratio = 1.0 if is_donchian else min(max(base_sell_ratio * policy.sell_multiplier, 0.1), 1.0)
+        sell_ratio = 1.0 if is_donchian or stop_loss_triggered else min(max(base_sell_ratio * policy.sell_multiplier, 0.1), 1.0)
         fill_price = current_price * (1 - self._execution_drag)
         resolved_exit = self._order_rules.resolve_exit_quantity(
             quantity=shadow.asset_balance, current_price=fill_price, requested_exit_ratio=sell_ratio,
@@ -1765,6 +1780,7 @@ class DemoRuleVariantShadowTester:
         if shadow.asset_balance <= 0:
             shadow.asset_balance = 0.0
             shadow.avg_buy_price = 0.0
+            shadow.stop_price = None
             shadow.holding_ticks = 0
             cycle_pnl = shadow.cycle_realized_pnl
             cycle_start_cash = max(float(shadow.cycle_start_cash or 0.0), 1.0)

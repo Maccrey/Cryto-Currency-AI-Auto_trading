@@ -146,11 +146,14 @@ class TradeDecisionService:
         if (prior_high <= 0 or prices[-1] <= prior_high or features.ret_5s < 0
                 or features.ma_trend <= 0 or features.trend_efficiency_20 < 0.18):
             return signal
-        if market_state == "bull":
-            breakout_bps = (prices[-1] - prior_high) * 10_000 / prior_high
-            confirmation_bps = max(features.spread_bps, 0.0) + max(slippage_bps, 0.0)
-            if breakout_bps < confirmation_bps:
-                return signal
+        if market_state not in {"bull", "box"}:
+            return signal
+        # A one-tick high inside a range needs the same execution buffer as
+        # a trend breakout. Bear rebounds have their own confirmation rules.
+        breakout_bps = (prices[-1] - prior_high) * 10_000 / prior_high
+        confirmation_bps = max(features.spread_bps, 0.0) + max(slippage_bps, 0.0)
+        if breakout_bps < confirmation_bps:
+            return signal
         reasons = list(signal.reason_codes)
         reasons.append("PRICE_CHANNEL_BREAKOUT_CONFIRMED")
         return replace(signal, score=0.42, level="medium", reason_codes=reasons)
