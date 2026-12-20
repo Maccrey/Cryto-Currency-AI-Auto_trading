@@ -155,11 +155,23 @@ def test_demo_rule_variant_shadow_tester_compares_profit_rate_after_same_price_m
     report = tester.evaluate(decision=_decision(market_state="bull"), current_price=1_012, portfolio=portfolio)
 
     results = {item["variant_key"]: item for item in report["results"]}
-    assert results["B"]["profit_rate"] > results["A"]["profit_rate"]
-    assert results["A"]["profit_rate"] > results["C"]["profit_rate"]
-    # 조기 승격(early promotion) 로직으로 인해 1사이클 완료 후 바로 리더가 승격될 수 있음
-    # (leader_key가 None 또는 유효한 키이어야 함)
-    assert report["leader_key"] is None or report["leader_key"] in (set("ABCDEFGHIJKLMNOPQR") | {"Y", "Z", "AA", "AB", "AC", "AD"})
+    # 부분 청산은 실현 손익에만 포함하고 왕복 거래가 끝난 뒤 수익률을 비교한다.
+    for key in ("A", "B"):
+        assert results[key]["realized_pnl"] > 0
+        assert results[key]["profit_rate"] == 0
+        assert results[key]["completed_cycle_count"] == 0
+    hold = _decision(market_state="bull")
+    hold = replace(hold, sizing=replace(hold.sizing, allowed=False))
+    for _ in range(20):
+        report = tester.evaluate(decision=hold, current_price=1_012, portfolio=portfolio)
+        results = {item["variant_key"]: item for item in report["results"]}
+        if all(results[key]["completed_cycle_count"] == 1 for key in "ABC"):
+            break
+    assert all(results[key]["completed_cycle_count"] == 1 for key in "ABC")
+    # 두 후보 모두 최초 승인 금액 상한을 적용받았다.
+    assert results["B"]["profit_rate"] == results["A"]["profit_rate"]
+    assert results["A"]["profit_rate"] > results["C"]["profit_rate"] > 0
+    assert report["leader_key"] is None
     assert report["candidate_leader_key"] in (set("ABCDEFGHIJKLMNOPQR") | {"Y", "Z", "AA", "AB", "AC", "AD"})
 
 
@@ -700,7 +712,7 @@ def test_rule_a_allows_bear_entry_only_on_confirmed_transition() -> None:
 
 
 def test_consecutive_stop_losses_trigger_cooling_period() -> None:
-    """연속 2회 손절 시 쿨다운(200 틱) 발동 → 이후 매수 차단."""
+    """연속 2회 손절 시 설정한 기간만큼 신규 매수를 차단한다."""
     shadow = ShadowPortfolio(
         cash_balance=1_000_000,
         asset_balance=100.0,
@@ -733,9 +745,9 @@ def test_consecutive_stop_losses_trigger_cooling_period() -> None:
         decision=_decision(market_state="bull"),
         current_price=985.0,  # -1.5% → 손절
     )
-    # 2회 연속 손절 → 쿨다운 200 발동
+    assert shadow.asset_balance == 0
     assert shadow.consecutive_stop_loss_count == 2
-    assert shadow.cooling_off_ticks_remaining == 200
+    assert shadow.cooling_off_ticks_remaining == tester.CONSECUTIVE_STOP_LOSS_COOLDOWN_TICKS
 
 
 def test_cooling_period_blocks_new_buy_and_decrements() -> None:
@@ -810,7 +822,17 @@ def test_profit_win_resets_consecutive_stop_loss_count() -> None:
         decision=_decision(market_state="bull"),
         current_price=1_010.0,
     )
-    assert shadow.consecutive_stop_loss_count == 0  # 리셋
+    assert shadow.consecutive_stop_loss_count == 2  # 부분 청산
+    assert shadow.trade_count == 0
+    close = _decision(market_state="bull")
+    tester._maybe_shadow_sell(
+        shadow=shadow,
+        policy=profit_policy,
+        decision=replace(close, sizing=replace(close.sizing, sell_ratio=1.0)),
+        current_price=1_010.0,
+    )
+    assert shadow.win_count == 1
+    assert shadow.consecutive_stop_loss_count == 0
 
 
 def test_non_positive_rules_do_not_fallback_after_losses() -> None:

@@ -13,7 +13,10 @@ from app.services.trading.decision import TradeDecisionRequest, TradeDecisionSer
     ("bull", 1_002.0, 12.0, True),
     ("bull", 1_002.0, 15.0, False),
     ("bull", 1_003.0, 15.0, True),
-    ("box", 1_001.0, 12.0, True),
+    ("box", 1_001.0, 12.0, False),
+    ("box", 1_002.0, 12.0, True),
+    ("box", 1_002.0, 15.0, False),
+    ("bear", 1_010.0, 12.0, False),
     ("box", 999.0, 12.0, False),
 ])
 def test_channel_breakout_confirmation(
