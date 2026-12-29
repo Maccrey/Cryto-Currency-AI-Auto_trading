@@ -8,6 +8,7 @@ import time
 import numpy as np
 
 from app.ai.data import DAY, WEEK, HORIZON, STEP, Window, observations, windows
+from app.ai.forecasts import replay_points
 from app.ai.policy import Account, Limits
 
 MIN_SAMPLES = 360
@@ -208,7 +209,10 @@ def train(db, cutoff: int, limits: Limits, *, save=True, progress=None):
         weights = network.dumps()
         if not np.allclose(Network.loads(weights).predict(w.features[known]), network.predict(w.features[known])):
             raise ValueError("Model serialization failed")
+        replay = replay_points(w, predictions, limits.factor)
         with db:
             db.execute("INSERT OR REPLACE INTO models VALUES(?,?,?,?)",
                        (cutoff, time.time(), json.dumps(report, allow_nan=False), weights))
+            db.execute("INSERT OR REPLACE INTO price_replays VALUES(?,?)",
+                       (cutoff, json.dumps(replay, allow_nan=False, separators=(",", ":"))))
     return network, report

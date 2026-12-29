@@ -49,6 +49,9 @@
         <div class="quote">
           <strong id="price">—</strong><span>원</span><b id="change" title="전일 종가 대비">—</b
           ><span id="chartStatus"></span>
+          <div id="nextPrice" title="매매 모델의 1시간 예상 순수익률에서 왕복 비용을 역산한 예상가">
+            <span id="priceTime">1시간 후 예상</span><b id="estimated">—</b>
+          </div>
         </div>
         <div class="ohlc" id="ohlc">
           <span>시가 <b>—</b></span
@@ -58,10 +61,59 @@
           ><span>거래량 <b>—</b> XRP</span>
         </div>
         <div class="chart" id="marketChart">
-          <svg role="img" aria-label="XRP 원화 봉 차트와 거래량"></svg>
+          <svg role="img" aria-label="XRP 원화 봉 차트와 거래량, 목표 시각별 AI 예상가"></svg>
           <div class="empty">시세 불러오는 중</div>
           <div class="tip" hidden></div>
         </div>
+        <div class="forecast-panel">
+          <div class="forecast-row">
+            <div class="tabs" id="priceSource" role="group" aria-label="가격 예측 기록">
+              <button aria-pressed="true" data-value="live">실시간</button>
+              <button aria-pressed="false" data-value="replay">과거 검증</button>
+            </div>
+            <div class="forecast-score" aria-live="polite">
+              <span>적중률 <b id="accuracy">—</b></span>
+              <span>평균 오차 <b id="priceError">—</b></span>
+            </div>
+          </div>
+          <div class="forecast-row">
+            <div class="legend">
+              <span class="pending">대기 <b id="waitCount">—</b></span>
+              <span class="hit">적중 <b id="hitCount">—</b></span>
+              <span class="miss">빗나감 <b id="missCount">—</b></span>
+            </div>
+            <button id="openLog" aria-haspopup="dialog" disabled>
+              <span id="pricePeriod">원 단위 일치</span> <b>기록 ›</b>
+            </button>
+          </div>
+        </div>
+        <dialog id="priceLog" aria-labelledby="logHeading">
+          <div class="row">
+            <h2 id="logHeading">1시간 예상가 기록</h2>
+            <button aria-label="기록 닫기" id="closeLog">×</button>
+          </div>
+          <p>
+            매매 모델의 예상 순수익률에서 왕복 비용을 역산한 가격입니다. 예상가와 실제가를 각각 원 단위로
+            반올림해 비교합니다.
+          </p>
+          <div id="logScroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>목표 시각</th>
+                  <th>예상가</th>
+                  <th>실제가</th>
+                  <th>오차</th>
+                  <th>결과</th>
+                </tr>
+              </thead>
+              <tbody id="logRows"></tbody>
+            </table>
+          </div>
+          <div class="row">
+            <button id="logPrev">‹ 이전</button><span id="logPage"></span><button id="logNext">다음 ›</button>
+          </div>
+        </dialog>
       </section>
       <section class="panel network">
         <div class="row">

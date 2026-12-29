@@ -34,6 +34,8 @@ def maintain(db):
         quotes = db.execute("DELETE FROM ticks WHERE ts<?", (cutoff - KEEP_QUOTES,)).rowcount
         models = db.execute("""DELETE FROM models WHERE cutoff NOT IN
                             (SELECT cutoff FROM models ORDER BY cutoff DESC LIMIT ?)""", (KEEP_MODELS,)).rowcount
+        db.execute("DELETE FROM price_replays WHERE cutoff NOT IN (SELECT cutoff FROM models)")
+        db.execute("DELETE FROM price_forecasts WHERE due<?", (cutoff - KEEP_QUOTES,))
         equity = db.execute("DELETE FROM equity WHERE ts<?", (cutoff - KEEP_EQUITY,)).rowcount
     free = db.execute("PRAGMA freelist_count").fetchone()[0]
     pages = db.execute("PRAGMA page_count").fetchone()[0]

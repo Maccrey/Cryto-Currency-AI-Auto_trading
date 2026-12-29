@@ -104,6 +104,7 @@ function axisX(rows, x, w, h, format) {
   const days = (rows.at(-1)[0] - rows[0][0]) / 86400;
   const ticks = Math.min(
     w < 480 ? 4 : w < 750 ? 5 : 7,
+    Math.max(2, Math.floor(w / 60)),
     format === 'day'
       ? Math.max(2, Math.floor(days) + 1)
       : format === 'full'
@@ -130,17 +131,199 @@ function ohlc(bar) {
     if (i !== 4) color(el, bar ? bar[4] - bar[1] : 0);
   });
 }
+const priceColors = { pending: '#ffda54', hit: '#38df93', miss: '#ff4f63' };
+const priceNames = { pending: '결과 대기', hit: '적중', miss: '빗나감' };
+const barSeconds = { '15m': 900, '30m': 1800, '1h': 3600, '4h': 14400, '1d': 86400 };
+let priceSource = 'live',
+  forecasts = null,
+  forecastRequest = 0;
+
+function showForecasts(result) {
+  forecasts = result;
+  const live = priceSource === 'live';
+  const latest = result?.points.at(-1);
+  $('nextPrice').classList.toggle('history', !live);
+  const target = live && latest?.status === 'pending' ? latest : null;
+  set(
+    'priceTime',
+    live ? (target ? '1시간 환산 예상가 · ' + stamp(target.due) : '1시간 환산 예상가') : '과거 검증',
+  );
+  set(
+    'estimated',
+    live
+      ? target
+        ? number(target.estimate) + '원'
+        : '—'
+      : result
+        ? number(result.points.length) + '건'
+        : '—',
+  );
+  set('hitCount', number(result?.hits));
+  set('missCount', number(result?.misses));
+  set('waitCount', number(result?.pending));
+  set('accuracy', result?.accuracy == null ? '—' : number(result.accuracy * 100, 1) + '%');
+  set('priceError', result?.mae == null ? '—' : number(result.mae, 2) + '원');
+  const note = (live ? '최근 7일' : '시간순 검증') + ' · 원 단위 일치';
+  set('pricePeriod', note + (result?.missing ? ' · 시세 누락 ' + result.missing + '건 제외' : ''));
+  $('pricePeriod').title =
+    '예상가와 실제가를 각각 원 단위로 반올림합니다. 겹치는 위치는 가장 최근 점만 표시하며 통계에는 모든 채점 결과를 반영합니다.';
+  $('openLog').disabled = !result?.points.length;
+  if ($('priceLog').open) {
+    if (result?.points.length) renderLog(logPage);
+    else $('priceLog').close();
+  }
+  market();
+}
+
+// Keep every individual prediction inspectable when multiple dots share pixels.
+let logPage = 0;
+function renderLog(page) {
+  const size = 24,
+    rows = forecasts.points;
+  const total = Math.ceil(rows.length / size);
+  logPage = Math.max(0, Math.min(total - 1, page));
+  const end = rows.length - logPage * size;
+  const body = $('logRows');
+  body.replaceChildren();
+  for (const item of rows.slice(Math.max(0, end - size), end).reverse()) {
+    const tr = body.insertRow();
+    tr.title = '예측 시각 ' + stamp(item.issued, 'full') + ' KST';
+    const error = item.actual == null ? null : item.actual - item.estimate;
+    const values = [
+      stamp(item.due, 'full'),
+      number(item.estimate),
+      number(item.actual),
+      (error > 0 ? '+' : '') + number(error),
+      item.status === 'pending' ? '대기' : priceNames[item.status],
+    ];
+    for (const value of values) tr.insertCell().textContent = value;
+    tr.lastElementChild.style.color = priceColors[item.status];
+  }
+  set('logHeading', (priceSource === 'live' ? '실시간' : '과거 검증') + ' · 1시간 예상가');
+  set('logPage', logPage + 1 + ' / ' + total + ' · ' + number(rows.length) + '건');
+  $('logPrev').disabled = logPage === 0;
+  $('logNext').disabled = logPage + 1 === total;
+  $('logScroll').scrollTop = 0;
+}
+$('openLog').onclick = () => {
+  renderLog(0);
+  $('priceLog').showModal();
+};
+$('closeLog').onclick = () => $('priceLog').close();
+$('logPrev').onclick = () => renderLog(logPage - 1);
+$('logNext').onclick = () => renderLog(logPage + 1);
+async function loadForecasts() {
+  const id = ++forecastRequest;
+  try {
+    const result = await fetchJson('/api/forecasts?source=' + priceSource);
+    if (id === forecastRequest && result.source === priceSource) showForecasts(result);
+  } catch {
+    if (id === forecastRequest) {
+      showForecasts(null);
+      set('pricePeriod', '예측 기록 연결 대기');
+    }
+  }
+}
+
+// Plot the estimate at its target time, keeping the price coordinate on settlement.
+// At wide candle intervals many five-minute observations share the same screen pixels.
+function forecastPositions(rows, width, historyWidth, right, now) {
+  const pending = [],
+    cells = new Map();
+  const seconds = barSeconds[interval];
+  let i = 0;
+  for (const point of forecasts?.points || []) {
+    if (point.status === 'pending') {
+      const x =
+        historyWidth + 8 + Math.max(0, Math.min(1, (point.due - now) / 3600)) * (right - historyWidth - 16);
+      pending.push({ ...point, x });
+      continue;
+    }
+    if (point.due < rows[0][0]) continue;
+    while (i + 1 < rows.length && rows[i + 1][0] <= point.due) i++;
+    const elapsed = point.due - rows[i][0];
+    if (elapsed >= seconds) continue;
+    const x = Math.max(4, Math.min(historyWidth - 4, (i + elapsed / seconds) * width));
+    cells.set(Math.floor(x / 12), { ...point, x });
+  }
+  return [...cells.values(), ...pending];
+}
+function forecastLayer(points, historyWidth, right, h, lastX, lastY, base, y) {
+  let svg = '';
+  if (right > historyWidth) {
+    const latest = points.at(-1);
+    svg += rect(historyWidth, 3, right - historyWidth, base - 3, '#ffda54', 5, 0.035);
+    svg += line(historyWidth, 3, historyWidth, base, '#84784b', '3 4');
+    svg += line(lastX, lastY, latest.x, y(latest.estimate), '#cdb555', '4 4', 1.15);
+    svg +=
+      '<text class="price-target" x="' +
+      (right - 2) +
+      '" y="' +
+      (h - 5) +
+      '" text-anchor="end">' +
+      stamp(latest.due) +
+      '</text>';
+  }
+  for (const mark of points) {
+    mark.y = y(mark.estimate);
+    const col = priceColors[mark.status],
+      waiting = mark.status === 'pending';
+    if (waiting && mark === points.at(-1)) {
+      svg += '<circle cx="' + mark.x + '" cy="' + mark.y + '" r="9" fill="' + col + '" opacity=".15"/>';
+    }
+    svg +=
+      '<circle class="prediction ' +
+      mark.status +
+      '" data-due="' +
+      mark.due +
+      '" cx="' +
+      mark.x +
+      '" cy="' +
+      mark.y +
+      '" r="' +
+      (waiting ? 4.8 : 3.8) +
+      '" stroke="#101524" stroke-width="1.35" fill="' +
+      col +
+      '"/>';
+  }
+  return svg;
+}
+function markDetails(point) {
+  const diff = point.actual - point.estimate;
+  return (
+    (priceSource === 'live' ? '실시간' : '과거 검증') +
+    ' · ' +
+    priceNames[point.status] +
+    '\n' +
+    stamp(point.issued, 'full') +
+    ' → ' +
+    stamp(point.due) +
+    '\n예상 ' +
+    number(point.estimate) +
+    '원' +
+    (point.actual == null
+      ? ''
+      : '  ·  실제 ' + number(point.actual) + '원\n오차 ' + (diff > 0 ? '+' : '') + number(diff) + '원')
+  );
+}
+
 function market() {
   if (!bars.length) return;
   const box = $('marketChart'),
-    w = box.clientWidth - 54,
+    right = box.clientWidth - 54,
+    future = forecasts?.pending ? Math.min(140, Math.max(80, right * 0.2)) : 0,
+    w = right - future,
     h = box.clientHeight;
+  if (w < 40 || h < 60) return;
+  box.querySelector('.tip').hidden = true;
   const rows = bars.slice(-Math.max(20, Math.floor(w / 7.4))),
     n = rows.length;
   const width = w / n,
     x = (i) => (i + 0.5) * width;
-  const hi = Math.max(...rows.map((b) => b[2])),
-    lo = Math.min(...rows.map((b) => b[3]));
+  const marks = forecastPositions(rows, width, w, right, data?.now || Date.now() / 1000);
+  const estimates = marks.map((m) => m.estimate);
+  const hi = Math.max(...rows.map((b) => b[2]), ...estimates),
+    lo = Math.min(...rows.map((b) => b[3]), ...estimates);
   const span = Math.max(hi - lo, 4),
     top = 15,
     base = h - 27,
@@ -159,17 +342,17 @@ function market() {
   const current = rows.at(-1),
     endY = y(current[4]);
   for (let p = Math.ceil(lo / tick) * tick; p <= hi; p += tick) {
-    svg += line(0, y(p), w, y(p));
-    if (Math.abs(y(p) - endY) > 18) svg += label(w + 10, y(p) + 4, number(p));
+    svg += line(0, y(p), right, y(p));
+    if (Math.abs(y(p) - endY) > 18) svg += label(right + 10, y(p) + 4, number(p));
   }
   svg += line(0, bottom + 12, w, bottom + 12);
   const scale = volume > 1e6 ? 1e6 : volume > 1e3 ? 1e3 : 1;
   svg += label(
-    w + 10,
+    right + 10,
     base - volHeight + 4,
     number(volume / scale, 1) + (scale === 1e6 ? 'M' : scale === 1e3 ? 'K' : ''),
   );
-  svg += label(w + 10, base, '0');
+  svg += label(right + 10, base, '0');
   const body = Math.max(2, width * 0.68);
   rows.forEach((b, i) => {
     const [, o, high, low, c, v] = b,
@@ -188,10 +371,19 @@ function market() {
   });
   const tag = current[4] > current[1] ? '#dd4965' : current[4] < current[1] ? '#357fea' : '#5a6c8b';
   svg +=
-    line(0, endY, w + 3, endY, tag, '4 4') +
-    rect(w + 3, endY - 10, 50, 20, tag, 4) +
-    label(w + 28, endY + 4, number(current[4]), 'middle', true);
-  paint('marketChart', svg, { w, h, rows, x, find: (px) => Math.floor(px / width) });
+    line(0, endY, right + 3, endY, tag, '4 4') +
+    rect(right + 3, endY - 10, 50, 20, tag, 4) +
+    label(right + 28, endY + 4, number(current[4]), 'middle', true);
+  svg += forecastLayer(marks, w, right, h, x(n - 1), endY, base, y);
+  paint('marketChart', svg, {
+    w: right,
+    historyWidth: w,
+    h,
+    rows,
+    x,
+    priceMarks: marks,
+    find: (px) => Math.floor(px / width),
+  });
   ohlc(current);
 }
 function returns() {
@@ -286,13 +478,31 @@ for (const id of ['marketChart', 'returnChart']) {
     const bounds = box.getBoundingClientRect(),
       px = event.clientX - bounds.left,
       py = event.clientY - bounds.top;
+    let nearest,
+      distance = event.pointerType === 'touch' ? 21 : 12;
+    for (const mark of p.priceMarks || []) {
+      const d = Math.hypot(mark.x - px, mark.y - py);
+      if (d <= distance) {
+        distance = d;
+        nearest = mark;
+      }
+    }
+    if (!nearest && px > p.historyWidth) {
+      tip.hidden = true;
+      box.querySelector('.cursor').replaceChildren();
+      ohlc(bars.at(-1));
+      return;
+    }
     const i = Math.max(0, Math.min(p.rows.length - 1, p.find(px))),
-      x = p.x(i),
+      x = nearest?.x ?? p.x(i),
       r = p.rows[i];
     box.querySelector('.cursor').innerHTML =
       line(x, 0, x, p.h - 20, '#9caaca', '4 4') + line(0, py, p.w, py, '#8090ac', '4 4');
     let text = stamp(r[0], 'full');
-    if (id === 'marketChart') ohlc(r);
+    if (nearest) {
+      text = markDetails(nearest);
+      ohlc(nearest.actual == null ? bars.at(-1) : r);
+    } else if (id === 'marketChart') ohlc(r);
     else
       text +=
         '\nAI  ' +
@@ -310,7 +520,8 @@ for (const id of ['marketChart', 'returnChart']) {
   }
   box.addEventListener('pointermove', hover);
   box.addEventListener('pointerdown', hover);
-  box.addEventListener('pointerleave', () => {
+  box.addEventListener('pointerleave', (event) => {
+    if (event.pointerType === 'touch' && id === 'marketChart') return;
     tip.hidden = true;
     box.querySelector('.cursor')?.replaceChildren();
     if (id === 'marketChart') ohlc(bars.at(-1));
@@ -401,6 +612,12 @@ function update(d) {
     ? '시간순 검증 ' + report.folds + '회 · 평균 절대 오차 ' + number(report.mae * 100, 3) + '%p'
     : '';
   window.updateNetwork(d);
+  if (
+    !old ||
+    old.cutoff !== d.cutoff ||
+    (priceSource === 'live' && old.forecast_revision !== d.forecast_revision)
+  )
+    loadForecasts();
   if (!old || old.cutoff !== d.cutoff || (series === 'demo' && old.at !== d.at)) returns();
 }
 async function fetchJson(url) {
@@ -460,6 +677,11 @@ tabs('period', (v) => {
   interval = v;
   loadBars(true);
 });
+tabs('priceSource', (v) => {
+  priceSource = v;
+  showForecasts(null);
+  loadForecasts();
+});
 tabs('series', (v) => {
   series = v;
   $('returnChart').querySelector('.tip').hidden = true;
@@ -470,7 +692,12 @@ $('refresh').onclick = async () => {
   const b = $('refresh');
   b.disabled = true;
   b.classList.add('busy');
-  await Promise.all([loadState(), loadBars(), new Promise((resolve) => setTimeout(resolve, 520))]);
+  await Promise.all([
+    loadState(),
+    loadBars(),
+    loadForecasts(),
+    new Promise((resolve) => setTimeout(resolve, 520)),
+  ]);
   b.disabled = false;
   b.classList.remove('busy');
 };
@@ -490,7 +717,15 @@ setInterval(() => {
   if (!document.hidden) loadState();
 }, 3000);
 setInterval(() => {
-  if (!document.hidden) loadBars();
+  if (!document.hidden) {
+    loadBars();
+    if (
+      !forecasts ||
+      (priceSource === 'live' &&
+        forecasts.points.some((p) => p.status === 'pending' && p.due <= (Date.now() + offset) / 1000))
+    )
+      loadForecasts();
+  }
 }, 20000);
 loadState();
 loadBars(true);

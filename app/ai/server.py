@@ -1,6 +1,8 @@
 """Minimal read-only dashboard and isolated AI demo runtime."""
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing
 from pathlib import Path
+import sqlite3
+import time
 from typing import Literal
 
 from fastapi import FastAPI
@@ -8,6 +10,7 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.ai.alerts import Notifications
+from app.ai.forecasts import summary
 from app.ai.market import CandleCache
 from app.ai.runtime import Engine
 
@@ -73,5 +76,11 @@ def create_ai_app(settings):
     @app.get("/api/candles")
     def chart(interval: Literal["15m", "30m", "1h", "4h", "1d"] = "15m"):
         return candles.get(interval)
+
+    @app.get("/api/forecasts")
+    def forecasts(source: Literal["live", "replay"] = "live"):
+        uri = (engine.root / "trader.sqlite3").resolve().as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(uri, uri=True)) as db:
+            return summary(db, source, time.time(), engine.cutoff)
 
     return app

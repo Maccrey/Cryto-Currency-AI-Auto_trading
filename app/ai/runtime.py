@@ -15,6 +15,7 @@ import time
 import httpx
 
 from app.ai.data import DAY, LOOKBACK, MARKET, STEP, connect, import_week, observations, windows
+from app.ai.forecasts import issue, settle
 from app.ai.model import REFIT, VERSION, Network, train
 from app.ai.policy import Account, Decision, Limits
 from app.ai.retention import maintain
@@ -77,6 +78,7 @@ class Engine:
         self.model = self.report = self.progress = None
         self.pending = None
         self.activations = []
+        self.forecast_revision = 0
         self.decision = Decision("hold", 0., "history", 0, None, 0)
         self.training_error = None
         self.feed_error = False
@@ -205,11 +207,13 @@ class Engine:
         decision, trade = self.decision, None
         protection = account.protect(now, price, self.limits, self.cutoff)
         signals = self.activations
+        prediction = None
+        if first:
+            fresh = STEP <= now - self.cutoff <= 2 * REFIT
+            prediction, signals = forecast(db, self.model if fresh else None, bucket)
         if protection:
             decision, trade = protection
         elif first:
-            fresh = STEP <= now - self.cutoff <= 2 * REFIT
-            prediction, signals = forecast(db, self.model if fresh else None, bucket)
             if not self.settings.auto_trading_enabled or not fresh or prediction is None:
                 reason = "paused" if not self.settings.auto_trading_enabled else "history"
                 if self.model and not fresh:
@@ -220,6 +224,8 @@ class Engine:
         value = account.mark(price, self.limits)
         with db:
             db.execute("INSERT INTO ticks VALUES(?,?,?)", (now, price, delta))
+            settled = settle(db, now)
+            issued = issue(db, now, price, prediction, self.cutoff, self.limits.factor)
             db.execute("INSERT OR REPLACE INTO portfolio VALUES(1,?)", (
                 json.dumps(dict(account=asdict(account), decision=asdict(decision),
                                 at=now, total=total), allow_nan=False),))
@@ -227,6 +233,8 @@ class Engine:
                 db.execute("INSERT INTO trades VALUES(?,?,?,?,?,?,?,?,?,?)", trade)
             if first or trade:
                 db.execute("INSERT OR REPLACE INTO equity VALUES(?,?)", (int(now), value))
+        if issued or settled:
+            self.forecast_revision = now
         self.account, self.decision, self.activations = account, decision, signals
         self.recent.append(price)
         self.previous = self.at = now
@@ -255,6 +263,7 @@ class Engine:
             curve = [*curve, [self.at, net]]
         self.snapshot = dict(
             market=MARKET, mode="demo", enabled=self.settings.auto_trading_enabled, price=self.price,
+            forecast_revision=self.forecast_revision,
             at=self.at, change=self.change, decision=asdict(self.decision), signals=self.activations,
             cutoff=self.cutoff, created=self.created, report=self.report, edge=self.limits.edge,
             demo=dict(net=net, drawdown=account.drawdown, wins=account.wins, closed=account.closed,
