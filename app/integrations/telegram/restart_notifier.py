@@ -11,6 +11,9 @@ logger = logging.getLogger(__name__)
 class RestartMessageBuilder:
     """Build Telegram restart and recovery summary messages."""
 
+    def __init__(self, *, automatic: bool = False) -> None:
+        self.automatic = automatic
+
     def build(
         self,
         *,
@@ -41,7 +44,8 @@ class RestartMessageBuilder:
             f"거래 준비: {'완료' if boot_state.trading_ready else '미완료'}  ·  안전 모드: {'켜짐' if boot_state.safe_mode else '꺼짐'}",
             f"HARD_STOP: {'발생' if boot_state.hard_stop else '없음'}  ·  실패 단계: {boot_state.failure_stage or '없음'}",
             f"자산: 현금 {cash_balance}원  ·  {asset_currency} {asset_balance}개",
-            "ℹ️ 서버는 시작됐지만 자동매매 루프는 별도로 시작해야 합니다.",
+            ("ℹ️ AI 데모가 자동으로 시작됩니다. 시세와 학습 데이터가 준비되면 판단합니다."
+             if self.automatic else "ℹ️ 서버는 시작됐지만 자동매매 루프는 별도로 시작해야 합니다."),
         ]
         if dashboard_url is not None:
             lines.append(f"📊 대시보드: {dashboard_url}")

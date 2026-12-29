@@ -114,6 +114,7 @@ class SettingsModel(BaseModel):
     demo_max_drawdown: float = Field(default=0.08)
     demo_max_stoploss_failures: int = Field(default=0)
     demo_initial_capital: int = Field(default=1_000_000)
+    ai_trader_enabled: bool = Field(default=False)
     auto_trading_enabled: bool = Field(default=True)
     auto_trading_live_enabled: bool = Field(default=False)
     auto_trading_interval_sec: float = Field(default=3.0)
@@ -317,6 +318,7 @@ class AppSettings:
     dashboard_host: str
     dashboard_port: int
     env_file_path: Path
+    ai_trader_enabled: bool = False
     live_exchange: str = "upbit"
     coinone_access_token: str = ""
     coinone_secret_key: str = ""
@@ -467,6 +469,7 @@ def load_settings(*, env_file: Path | None = None) -> AppSettings:
         "demo_max_drawdown": float(_setting("DEMO_MAX_DRAWDOWN", "0.08", env_values)),
         "demo_max_stoploss_failures": int(_setting("DEMO_MAX_STOPLOSS_FAILURES", "0", env_values)),
         "demo_initial_capital": int(_setting("DEMO_INITIAL_CAPITAL", "1000000", env_values)),
+        "ai_trader_enabled": _parse_bool(_setting("AI_TRADER_ENABLED", "false", env_values)),
         "auto_trading_enabled": _parse_bool(_setting("AUTO_TRADING_ENABLED", "true", env_values)),
         "auto_trading_live_enabled": _parse_bool(_setting("AUTO_TRADING_LIVE_ENABLED", "false", env_values)),
         "auto_trading_interval_sec": float(

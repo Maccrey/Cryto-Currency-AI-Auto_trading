@@ -125,6 +125,9 @@ def create_app(
     timestamp_provider: Callable[[], str] | None = None,
 ) -> FastAPI:
     settings = load_settings()
+    if settings.ai_trader_enabled:
+        from app.ai.server import create_ai_app
+        return create_ai_app(settings)
     use_coinone = settings.trading_mode == "live" and settings.live_exchange == "coinone"
     if use_coinone:
         settings = replace(settings, trading_fee_rate=settings.coinone_fee_rate)

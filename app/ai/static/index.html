@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#090d17" />
+    <title>Orbit · XRP AI 트레이더</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/orbit.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <script defer src="/assets/network.js"></script>
+    <script defer src="/assets/dashboard.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <div class="brand"><img src="/assets/orbit.svg" alt="" />Orbit<span>AI</span></div>
+        <div class="divider"></div>
+        <span class="caption">트레이딩 대시보드</span>
+        <div class="tools">
+          <span id="connect" class="status"><i></i><span id="mode">연결 중</span></span>
+          <time id="clock"></time>
+          <button type="button" id="refresh" aria-label="새로고침" title="새로고침">
+            <svg viewBox="0 0 24 24"><path d="M20 10A8 8 0 1 0 19 16M20 4v6h-6" /></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main>
+      <section class="panel market">
+        <div class="row">
+          <div class="instrument">
+            <div class="coin">
+              <svg viewBox="0 0 32 32">
+                <path
+                  d="M4 6h4.3l5 5a3.8 3.8 0 0 0 5.4 0l5-5H28l-7.2 7.1a6.8 6.8 0 0 1-9.6 0ZM4 26h4.3l5-5a3.8 3.8 0 0 1 5.4 0l5 5H28l-7.2-7.1a6.8 6.8 0 0 0-9.6 0Z"
+                />
+              </svg>
+            </div>
+            <h1>XRP<span> / KRW</span></h1>
+          </div>
+          <div class="tabs" id="period" role="group" aria-label="캔들 간격">
+            <button aria-pressed="true" data-value="15m">15분</button
+            ><button aria-pressed="false" data-value="30m">30분</button
+            ><button aria-pressed="false" data-value="1h">1시간</button
+            ><button aria-pressed="false" data-value="4h">4시간</button
+            ><button aria-pressed="false" data-value="1d">1일</button>
+          </div>
+        </div>
+        <div class="quote">
+          <strong id="price">—</strong><span>원</span><b id="change" title="전일 종가 대비">—</b
+          ><span id="chartStatus"></span>
+        </div>
+        <div class="ohlc" id="ohlc">
+          <span>시가 <b>—</b></span
+          ><span>고가 <b>—</b></span
+          ><span>저가 <b>—</b></span
+          ><span>종가 <b>—</b></span
+          ><span>거래량 <b>—</b> XRP</span>
+        </div>
+        <div class="chart" id="marketChart">
+          <svg role="img" aria-label="XRP 원화 봉 차트와 거래량"></svg>
+          <div class="empty">시세 불러오는 중</div>
+          <div class="tip" hidden></div>
+        </div>
+      </section>
+      <section class="panel network">
+        <div class="row">
+          <h2>
+            <svg viewBox="0 0 24 24">
+              <rect x="5" y="5" width="14" height="14" rx="4" />
+              <rect x="9" y="9" width="6" height="6" rx="1" />
+              <path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3" /></svg
+            >AI 학습
+          </h2>
+          <span id="phase" class="phase">데이터 확인 중</span>
+        </div>
+        <div class="visual">
+          <canvas
+            id="brain"
+            role="img"
+            aria-label="14개 입력과 16개 은닉 뉴런의 실제 활성값에 연동된 신경망 시각화"
+          ></canvas>
+          <button id="motion" aria-label="애니메이션 일시 정지" title="애니메이션 일시 정지">
+            <svg viewBox="0 0 24 24"><path d="M9 6v12m6-12v12" /></svg>
+          </button>
+          <progress id="progress" max="120" value="0" hidden></progress>
+        </div>
+        <div class="judgment" aria-live="polite">
+          <div><span>AI 판단</span><strong id="decision">—</strong></div>
+          <div><span>1시간 예상 순수익률</span><strong id="forecast">—</strong></div>
+        </div>
+        <p id="reason"></p>
+        <div class="learn">
+          <div>7일 시세 <b id="ticks">—</b></div>
+          <div>학습 표본 <b id="samples">—</b></div>
+          <div>데모 반영 <b id="feedback">—</b></div>
+        </div>
+        <div class="schedule">
+          <span>최근 학습 <time id="trained">—</time></span
+          ><span>다음 학습 <time id="next">—</time></span>
+        </div>
+      </section>
+      <section class="panel performance">
+        <div class="row">
+          <h2>
+            <svg viewBox="0 0 24 24"><path d="M3 4v16h18M6 15l5-6 4 3 6-7" /></svg>누적 수익률
+          </h2>
+          <div class="tabs" id="series" role="group" aria-label="수익률 종류">
+            <button aria-pressed="true" data-value="validation">순차 검증</button
+            ><button aria-pressed="false" data-value="demo">데모 매매</button>
+          </div>
+        </div>
+        <div class="numbers">
+          <strong id="net">—</strong>
+          <div>
+            <span>완료 거래 <b id="closed">—</b></span
+            ><span>승률 <b id="win">—</b></span
+            ><span>최대 낙폭 <b id="dd">—</b></span>
+          </div>
+          <label id="compare"><input type="checkbox" id="benchmark" />XRP 10% 보유 비교</label>
+        </div>
+        <div class="chart" id="returnChart">
+          <svg role="img" aria-label="거래 비용 차감 후 계좌 누적 수익률"></svg>
+          <div class="empty">수익률 확인 중</div>
+          <div class="tip" hidden></div>
+        </div>
+        <div class="foot"><span id="explain"></span><span id="range"></span></div>
+      </section>
+    </main>
+  </body>
+</html>

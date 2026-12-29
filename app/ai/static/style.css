@@ -1,0 +1,749 @@
+:root {
+  color-scheme: dark;
+  --bg: #090d16;
+  --card: #101623;
+  --line: #222c40;
+  --text: #f2f5ff;
+  --muted: #919fb9;
+  --accent: #9f9bff;
+  --up: #ff697f;
+  --down: #5aa1ff;
+  --green: #52dfbe;
+  --f: 'Inter', 'Pretendard', 'Noto Sans CJK KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.45 var(--f);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+button {
+  font: inherit;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid #a09dff;
+  outline-offset: 2px;
+}
+button:hover {
+  color: white;
+  background: #222c43;
+}
+button svg,
+h2 svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+b {
+  font-weight: 550;
+}
+[hidden] {
+  display: none !important;
+}
+header {
+  border-bottom: 1px solid #1c2436;
+  background: #0c111d;
+}
+.bar,
+main {
+  width: min(1416px, 100% - 88px);
+  margin: auto;
+}
+.bar,
+.brand,
+.tools,
+.status,
+.row,
+.instrument,
+h2,
+.quote,
+.numbers,
+.numbers > div,
+.ohlc,
+.foot,
+.schedule {
+  display: flex;
+  align-items: center;
+}
+.bar {
+  height: 74px;
+}
+.brand {
+  font:
+    bold 24px/1 Arial,
+    sans-serif;
+  letter-spacing: -0.9px;
+  gap: 5px;
+}
+.brand img {
+  width: 37px;
+  margin-right: 6px;
+}
+.brand span {
+  color: var(--accent);
+}
+.divider {
+  margin: 0 18px;
+  height: 19px;
+  width: 1px;
+  background: #2b3446;
+}
+.caption {
+  font-weight: 500;
+  color: #a8b2c7;
+}
+.tools {
+  margin-left: auto;
+  gap: 20px;
+}
+.tools time {
+  font-size: 13px;
+  color: #a5b0c7;
+  letter-spacing: 0.02em;
+}
+.status,
+.phase {
+  font-size: 12px;
+  line-height: 24px;
+  border-radius: 16px;
+  padding: 1px 11px;
+  font-weight: 500;
+  gap: 8px;
+  color: #ffd18e;
+  background: #382c21;
+}
+.status i {
+  width: 6px;
+  height: 6px;
+  border-radius: 100%;
+  background: currentColor;
+  box-shadow: 0 0 9px currentColor;
+}
+.status.ok {
+  color: var(--green);
+  background: #102c2d;
+}
+.tools button,
+#motion {
+  height: 34px;
+  width: 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #263149;
+  border-radius: 9px;
+  color: #afbcda;
+}
+.tools button svg {
+  width: 17px;
+}
+.busy svg {
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 2.18fr) minmax(345px, 1fr);
+  gap: 20px;
+  padding: 24px 0 32px;
+}
+.panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 23px 26px;
+  min-width: 0;
+  overflow: hidden;
+}
+.row,
+.foot,
+.schedule {
+  justify-content: space-between;
+}
+.market,
+.network {
+  display: flex;
+  flex-direction: column;
+  min-height: 498px;
+}
+.market {
+  padding-bottom: 15px;
+}
+.coin {
+  width: 32px;
+  height: 32px;
+  border-radius: 100%;
+  background: #e8eefa;
+  display: grid;
+  place-items: center;
+  margin-right: 10px;
+}
+.coin svg {
+  width: 25px;
+  fill: #101421;
+}
+h1 {
+  font: 700 21px/1 var(--f);
+  letter-spacing: -0.04em;
+}
+h1 span {
+  font-weight: 500;
+  color: var(--muted);
+  font-size: 15px;
+  letter-spacing: 0.01em;
+}
+h2 {
+  font-size: 18px;
+  font-weight: 650;
+  gap: 9px;
+  letter-spacing: -0.04em;
+}
+h2 svg {
+  color: #a49bff;
+  width: 22px;
+  height: 22px;
+}
+.tabs {
+  border: 1px solid #222b3e;
+  border-radius: 10px;
+  display: flex;
+  gap: 1px;
+  background: #0b101b;
+  padding: 3px;
+  color: #97a3bc;
+}
+.tabs button {
+  height: 29px;
+  min-width: 49px;
+  padding: 0 12px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.tabs button[aria-pressed='true'] {
+  background: #34335b;
+  color: #cdcaff;
+  box-shadow: inset 0 0 0 1px #4a4776;
+}
+.quote {
+  gap: 5px;
+  margin: 10px 0 12px;
+  color: #aebbd1;
+}
+.quote strong,
+.numbers strong {
+  font: 650 32px/1.25 var(--f);
+  letter-spacing: -0.045em;
+  color: var(--text);
+}
+.quote > span {
+  padding-top: 7px;
+  font-weight: 500;
+}
+.quote b {
+  font-size: 14px;
+  margin-left: 8px;
+  letter-spacing: 0;
+}
+.up {
+  color: var(--up) !important;
+}
+.down {
+  color: var(--down) !important;
+}
+#chartStatus {
+  font-size: 12px;
+  margin-left: auto;
+  color: #f7bf70;
+}
+.ohlc {
+  font-size: 12px;
+  gap: 17px;
+  color: var(--muted);
+  flex-wrap: wrap;
+  min-height: 19px;
+}
+.ohlc b {
+  margin-left: 3px;
+  color: #d4e0f2;
+}
+.chart {
+  position: relative;
+  touch-action: pan-y;
+}
+.chart > svg {
+  display: block;
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.chart svg text {
+  font: 11px var(--f);
+  letter-spacing: 0;
+  fill: #8f9cb6;
+}
+.chart svg .bright {
+  fill: white;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.chart .empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  color: #a9b8cf;
+  text-align: center;
+  pointer-events: none;
+}
+.chart .tip {
+  position: absolute;
+  pointer-events: none;
+  white-space: pre;
+  z-index: 2;
+  background: #192239f7;
+  border: 1px solid #344361;
+  padding: 8px 11px;
+  border-radius: 8px;
+  color: #eef2ff;
+  font-size: 12px;
+  line-height: 1.65;
+  box-shadow: 0 8px 22px #05091245;
+}
+#marketChart {
+  margin-top: 10px;
+  flex: 1;
+  min-height: 330px;
+}
+.network {
+  background: radial-gradient(ellipse at 50% 26%, #172449 0%, transparent 54%), var(--card);
+  position: relative;
+}
+.phase {
+  background: #252545;
+  color: #b8b6ff;
+}
+.visual {
+  position: relative;
+  flex: 1;
+  min-height: 190px;
+  margin: 0 -25px;
+}
+.visual canvas {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+.visual #motion {
+  position: absolute;
+  right: 25px;
+  bottom: 13px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: #94a6ce;
+  background: #141b3088;
+}
+.visual #motion svg {
+  width: 15px;
+  stroke-width: 2.5;
+}
+.visual progress {
+  position: absolute;
+  bottom: 4px;
+  left: 25px;
+  width: calc(100% - 50px);
+  height: 3px;
+  accent-color: #9386ff;
+}
+.judgment {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 5px;
+}
+.judgment > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.judgment > div + div {
+  text-align: right;
+}
+.judgment span,
+.learn,
+.schedule,
+#reason {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.judgment strong {
+  color: #b6adff;
+  font-size: 23px;
+  line-height: 1.3;
+  letter-spacing: -0.035em;
+}
+.judgment #forecast {
+  font-size: 22px;
+}
+#reason {
+  margin-top: 9px;
+  color: #b1bed2;
+  min-height: 19px;
+}
+.learn {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr 1fr;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  margin-top: 17px;
+}
+.learn div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.learn div:nth-child(2) {
+  align-items: center;
+}
+.learn div:last-child {
+  align-items: flex-end;
+}
+.learn b {
+  font-size: 16px;
+  color: var(--text);
+  font-weight: 600;
+}
+.schedule {
+  margin-top: 16px;
+  gap: 8px;
+  font-size: 12px;
+}
+.schedule time {
+  color: #c7cee1;
+  margin-left: 5px;
+}
+.performance {
+  grid-column: 1/-1;
+  padding-top: 20px;
+  padding-bottom: 18px;
+}
+.performance .tabs button {
+  padding: 0 16px;
+}
+.numbers {
+  margin: 6px 0 10px;
+  gap: 24px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.numbers strong {
+  font-size: 27px;
+}
+.numbers b {
+  color: #dce5f7;
+  margin-left: 5px;
+}
+.numbers > div span + span {
+  margin-left: 16px;
+  padding-left: 16px;
+  border-left: 1px solid #2b354b;
+}
+#compare {
+  margin-left: auto;
+  cursor: pointer;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+input[type='checkbox'] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: #8c82ff;
+  cursor: pointer;
+}
+#returnChart {
+  height: clamp(135px, 17vh, 220px);
+}
+.foot {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--muted);
+  gap: 8px;
+  flex-wrap: wrap;
+}
+@media (min-width: 1550px) {
+  .market,
+  .network {
+    min-height: 550px;
+  }
+}
+@media (max-width: 1180px) {
+  .bar,
+  main {
+    width: calc(100% - 44px);
+  }
+  main {
+    gap: 14px;
+    grid-template-columns: minmax(0, 1.9fr) minmax(322px, 1fr);
+  }
+  .panel {
+    padding: 19px;
+  }
+  .tabs button {
+    min-width: 40px;
+    padding: 0 9px;
+  }
+  .ohlc {
+    gap: 11px;
+  }
+  .visual {
+    margin: 0 -19px;
+  }
+  .visual #motion {
+    right: 19px;
+  }
+  .numbers {
+    gap: 16px;
+  }
+}
+@media (max-width: 960px) {
+  .bar,
+  main {
+    width: calc(100% - 36px);
+  }
+  .bar {
+    height: 64px;
+  }
+  main {
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 16px;
+  }
+  .market {
+    min-height: 446px;
+  }
+  #marketChart {
+    min-height: 280px;
+  }
+  .network {
+    min-height: 268px;
+    display: grid;
+    grid-template-columns: 38% 1fr;
+    column-gap: 15px;
+    align-items: center;
+    background: radial-gradient(ellipse at 20% 36%, #172449 0%, transparent 50%), var(--card);
+  }
+  .network .row {
+    grid-column: 1/-1;
+  }
+  .visual {
+    grid-column: 1;
+    grid-row: 2/6;
+    height: 100%;
+    margin: 0;
+  }
+  .judgment,
+  #reason,
+  .learn,
+  .schedule {
+    grid-column: 2;
+  }
+  .numbers > div span + span {
+    padding-left: 10px;
+    margin-left: 10px;
+  }
+  .numbers {
+    gap: 10px;
+  }
+  .caption,
+  .divider {
+    display: none;
+  }
+}
+@media (max-width: 675px) {
+  .bar,
+  main {
+    width: calc(100% - 24px);
+  }
+  .bar {
+    height: 58px;
+  }
+  .tools time {
+    display: none;
+  }
+  .brand {
+    font-size: 20px;
+  }
+  .brand img {
+    width: 30px;
+    margin-right: 3px;
+  }
+  .tools {
+    gap: 10px;
+  }
+  .tools button {
+    width: 30px;
+    height: 30px;
+  }
+  .status,
+  .phase {
+    font-size: 11px;
+    line-height: 22px;
+  }
+  .panel {
+    padding: 16px;
+    border-radius: 14px;
+  }
+  main {
+    padding-top: 12px;
+    gap: 12px;
+  }
+  .market {
+    min-height: 420px;
+    position: relative;
+    padding-bottom: 10px;
+  }
+  .market .row {
+    display: contents;
+  }
+  .coin {
+    width: 25px;
+    height: 25px;
+  }
+  .coin svg {
+    width: 21px;
+  }
+  h1 {
+    font-size: 18px;
+  }
+  h1 span {
+    font-size: 13px;
+  }
+  .quote {
+    margin: 7px 0 12px;
+  }
+  .quote strong {
+    font-size: 25px;
+  }
+  .quote b {
+    font-size: 12px;
+  }
+  .quote span {
+    font-size: 12px;
+  }
+  .market .tabs {
+    order: 2;
+    justify-content: space-around;
+  }
+  .market .tabs button {
+    flex: 1;
+    padding: 0 4px;
+  }
+  .ohlc {
+    order: 3;
+    font-size: 10.5px;
+    column-gap: 10px;
+    row-gap: 3px;
+    margin: 10px 0 0;
+  }
+  .ohlc b {
+    margin-left: 1px;
+  }
+  .ohlc span:last-child {
+    width: 100%;
+  }
+  #marketChart {
+    order: 4;
+    min-height: 260px;
+    margin-top: 0;
+  }
+  .network {
+    display: flex;
+    align-items: stretch;
+    min-height: 440px;
+    background: radial-gradient(ellipse at 50% 30%, #172449, transparent 54%), var(--card);
+  }
+  .visual {
+    margin: 0 -16px;
+    min-height: 180px;
+  }
+  .learn,
+  .schedule {
+    margin-top: 12px;
+  }
+  .learn {
+    padding-top: 12px;
+  }
+  h2 {
+    font-size: 16px;
+    gap: 6px;
+  }
+  h2 svg {
+    width: 19px;
+    height: 19px;
+  }
+  .performance .tabs button {
+    font-size: 11.5px;
+    padding: 0 9px;
+  }
+  .numbers {
+    margin-top: 10px;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    font-size: 11px;
+  }
+  .numbers > div {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .numbers strong {
+    font-size: 23px;
+  }
+  .numbers > div span + span {
+    border: 0;
+    padding: 0;
+    margin: 0;
+  }
+  .foot {
+    font-size: 11px;
+  }
+  .chart svg text {
+    font-size: 10px;
+  }
+  #returnChart {
+    height: 160px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+  }
+}

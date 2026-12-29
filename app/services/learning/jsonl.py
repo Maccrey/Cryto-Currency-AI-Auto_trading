@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections import deque
+import gzip
 import json
 from pathlib import Path
 from typing import Any, Iterator
@@ -8,8 +10,11 @@ from typing import Any, Iterator
 def iter_jsonl_objects(path: Path) -> Iterator[dict[str, Any]]:
     """Yield valid JSON object rows without loading the whole JSONL file."""
     if not path.exists():
+        path = path.with_name(path.name + ".gz")
+    if not path.exists():
         return
-    with path.open("r", encoding="utf-8") as handle:
+    reader = gzip.open if path.suffix == ".gz" else open
+    with reader(path, "rt", encoding="utf-8") as handle:
         for raw_line in handle:
             if not raw_line.strip():
                 continue
@@ -22,6 +27,8 @@ def iter_jsonl_objects(path: Path) -> Iterator[dict[str, Any]]:
 
 
 def tail_jsonl_objects(path: Path, *, limit: int) -> list[dict[str, Any]]:
+    if limit > 0 and (path.suffix == ".gz" or not path.exists()):
+        return list(deque(iter_jsonl_objects(path), maxlen=limit))
     if limit <= 0 or not path.exists():
         return []
     # Read backwards so dashboard diagnostics stay proportional to the requested
