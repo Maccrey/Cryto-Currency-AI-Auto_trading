@@ -15,7 +15,7 @@ import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 
 from app.ai.data import DAY, HORIZON, STEP, WEEK, windows
-from app.ai.model import REFIT, WARMUP, breakout, calibrate, entry_margins, fit_policy, walk_forward
+from app.ai.model import REFIT, WARMUP, breakout, calibrate, entry_estimate, entry_margins, fit_policy, walk_forward
 from app.ai.policy import Account, Limits
 
 KST = timezone(timedelta(hours=9))
@@ -284,7 +284,26 @@ def refit_day(data, start):
     return predictions, margins
 
 
-def evaluate(data, values, margins):
+def rolling_margins(values):
+    """Sensitivity check using the previous five days across fold boundaries."""
+    t, _, predictions, _, outcomes = values.T
+    errors = predictions - outcomes
+    candidates = predictions > LIMITS.edge
+    length = REFIT // STEP
+    margins = np.full(len(t), np.nan)
+    for i in range(0, len(t), length):
+        # On the complete five-minute grid: t >= cutoff - SPAN and t + HORIZON < cutoff.
+        # Missing price or label rows stay in the grid but never enter an estimate.
+        cutoff = i - 1
+        past = slice(max(0, cutoff - SPAN // STEP), max(0, cutoff - N))
+        valid = np.isfinite(errors[past])
+        if valid.any():
+            estimate = entry_estimate(errors[past][valid], candidates[past][valid])
+            margins[i:i+length] = estimate["buffer"]
+    return margins
+
+
+def evaluate(data, values, margins, rolling):
     t, v3, v4, detected, y = values.T
     bars = data[(data[:, 0] >= START) & (data[:, 0] < END)]
     if not np.array_equal(t, bars[:, 0]):
@@ -314,15 +333,21 @@ def evaluate(data, values, margins):
         ("guard_stress", v4, STRESS, {"margins": margins}),
         ("guard_low", v4, LIMITS, {"margins": margins, "worst_stop": True}),
         ("guard_gap", v4, LIMITS, {"margins": margins, "prior_close": True}),
+        ("guard_wait", v4, LIMITS, {"margins": np.where(margins == 0, np.nan, margins)}),
+        ("guard_rolling", v4, LIMITS, {"margins": rolling}),
     ):
         curve, result, entries = replay(bars, predictions, limits, **options)
         result.update(metrics(curve, limits.initial))
         result["boosted_entries"] = int(np.isin(entries, t[boosts]).sum())
+        if name == "guard":
+            result["zero_margin_buys"] = int(np.isin(entries, t[margins == 0]).sum())
         output[name] = result
         levels = np.r_[limits.initial, curve[edges[1:] - 1]]
         if name in ("v3", "v4", "guard", "v3_stress", "v4_stress", "guard_stress",
                     "v3_low", "v4_low", "guard_low"):
             result["monthly_equity_krw"] = levels.round(2).tolist()
+        if name in ("guard_wait", "guard_rolling"):
+            result["last_two_years"] = metrics(curve[annual[-3]:], levels[-25])
         if name in ("v3", "v4", "guard"):
             monthly.append(levels[1:] / levels[:-1] - 1)
             for i, (a, b) in enumerate(zip(annual, annual[1:])):
@@ -372,7 +397,7 @@ def report(data, count, directory):
         t, _, pred, _, y = part.T
         buffers.append(entry_margins(t, y, pred, LIMITS, int(t[-1]+STEP))[0])
     test = values[:, 0] >= START
-    result = evaluate(data, values[test], np.concatenate(buffers)[test])
+    result = evaluate(data, values[test], np.concatenate(buffers)[test], rolling_margins(values)[test])
     result.update(blocks=count, fitted_hours=folds, grid_sha256=hashlib.sha256(data.tobytes()).hexdigest())
     return result
 

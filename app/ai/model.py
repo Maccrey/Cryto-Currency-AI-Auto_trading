@@ -230,6 +230,16 @@ def calibrate(w, y, raw, limits, stressed):
     return calibrated, scale, stats
 
 
+def entry_estimate(errors, candidates):
+    """Summarize already-settled finite errors in the caller's time window."""
+    prior = HORIZON // STEP
+    subset = errors[candidates]
+    mae = float(np.abs(errors).mean()) if len(errors) else 0.
+    bias = float((subset.sum() + prior * mae) / (len(subset) + prior))
+    return dict(samples=len(errors), candidates=len(subset), mae=mae,
+                bias=bias, buffer=max(mae, bias))
+
+
 def entry_margins(times, outcomes, predictions, limits, end):
     """Price the uncertainty of a new entry using only earlier, settled tests.
 
@@ -240,15 +250,10 @@ def entry_margins(times, outcomes, predictions, limits, end):
     errors = predictions - outcomes
     valid = np.isfinite(errors)
     candidates = predictions > limits.edge
-    prior = HORIZON // STEP
 
     def estimate(cutoff):
         past = valid & (settled < cutoff)
-        subset = errors[past & candidates]
-        mae = float(np.abs(errors[past]).mean()) if past.any() else 0.
-        bias = float((subset.sum() + prior * mae) / (len(subset) + prior))
-        return dict(samples=int(past.sum()), candidates=len(subset), mae=mae,
-                    bias=bias, buffer=max(mae, bias))
+        return entry_estimate(errors[past], candidates[past])
 
     margins = np.zeros(len(times))
     for cut in range(int(end) - WEEK + WARMUP, int(end), REFIT):
@@ -329,8 +334,11 @@ def train(db, cutoff: int, limits: Limits, *, save=True, progress=None):
     # Same forecasts, cash, quotes and costs. Do not persist a second curve or
     # let the comparison select an order rule using the just-evaluated period.
     previous = simulate(w, predictions, limits)
+    unadjusted = sum(margins[np.searchsorted(w.boundaries, ts, side="right") - 1] == 0
+                     for ts, side, *_ in validation["fills"] if side == "buy")
     comparison = dict(days=(WEEK-WARMUP)//DAY, previous_net=previous["net"],
                       previous_buys=previous["closed"] + int(previous["open"]),
+                      zero_margin_buys=int(unadjusted),
                       net=validation["net"], buys=validation["closed"] + int(validation["open"]))
     known = np.isfinite(y)
     tested = np.isfinite(predictions) & known

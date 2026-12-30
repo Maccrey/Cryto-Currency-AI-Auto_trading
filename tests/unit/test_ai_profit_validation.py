@@ -95,6 +95,22 @@ def test_full_week_refit_checks_each_hour_before_trading(monkeypatch):
         validate_ai_profit.refit_day(bars[1:], start)
 
 
+def test_rolling_errors_use_only_matured_previous_five_days_and_survive_window_change():
+    span = validate_ai_profit.SPAN // STEP
+    bars = candles(span + 4*N)[:, :5]
+    bars[:, 2] = -.004
+    bars[:, 4] = -.005
+    first = validate_ai_profit.rolling_margins(bars)
+    assert np.isnan(first[:2*N]).all()
+    np.testing.assert_allclose(first[span:span+N], .001)
+    cut = span + N
+    bars[:cut-span-1, 4] = -.2
+    bars[cut-N-1:, 4] = -.1
+    later = validate_ai_profit.rolling_margins(bars)
+    np.testing.assert_allclose(later[cut:cut+N], .001)
+    assert later[cut+N] > .001
+
+
 def test_skipping_new_entries_keeps_exit_rules_and_closed_trade_attribution():
     bars = candles(N+3)
     forecasts = np.full(len(bars), .02)

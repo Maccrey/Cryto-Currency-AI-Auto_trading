@@ -674,7 +674,10 @@ function decisionReview(d) {
         '일 과거 모의 검증 · 기존 ' +
         outcome(comparison.previous_net, comparison.previous_buys) +
         ' → 새 기준 ' +
-        outcome(comparison.net, comparison.buys),
+        outcome(comparison.net, comparison.buys) +
+        (comparison.zero_margin_buys
+          ? ' · 새 기준 중 오차 가산 없이 매수한 ' + comparison.zero_margin_buys + '회 포함'
+          : ''),
     );
   }
   set('breakoutCount', r.breakouts + '회');

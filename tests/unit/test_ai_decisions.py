@@ -189,6 +189,7 @@ def test_training_compares_policies_on_one_forecast_stream_without_booking_trade
         comparison = report["entry_comparison"]
         assert calls == [T] and comparison["previous_buys"] == 1
         assert comparison["previous_net"] < 0
+        assert comparison["zero_margin_buys"] == 0
         assert comparison["net"] == comparison["buys"] == report["validation"]["net"] == 0
         assert not db.execute("SELECT 1 FROM trades").fetchone()
         assert json.loads(db.execute("SELECT report FROM models").fetchone()[0])["entry_comparison"] == comparison

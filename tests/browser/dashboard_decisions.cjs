@@ -26,7 +26,14 @@ test('Decision history distinguishes missed breakouts from demo fills', async (t
     d.entry_buffer = 0.003;
     d.required_move = 0.00802;
     d.report = { ...d.report, breakout: { samples: 14, wins: 2, adjustment: 0 } };
-    d.report.entry_comparison = { days: 5, previous_net: -0.00015, previous_buys: 2, net: 0, buys: 0 };
+    d.report.entry_comparison = {
+      days: 5,
+      previous_net: -0.00015,
+      previous_buys: 2,
+      net: -0.00005,
+      buys: 1,
+      zero_margin_buys: 1,
+    };
     d.decision_review = {
       hours: 14,
       count: 168,
@@ -55,7 +62,8 @@ test('Decision history distinguishes missed breakouts from demo fills', async (t
     '+0.320% / 당시 기준 +0.380%',
     '설정 기준 +0.080%에 예측 오차 0.300%p',
     '예상 순수익률 +0.380% 초과',
-    '최근 5일 과거 모의 검증 · 기존 -0.0150% (매수 2회) → 새 기준 매수 없음',
+    '최근 5일 과거 모의 검증 · 기존 -0.0150% (매수 2회) → 새 기준 -0.0050% (매수 1회)',
+    '오차 가산 없이 매수한 1회 포함',
     '+0.802%',
     '14건 중 이익 2건',
     '채점 대기',

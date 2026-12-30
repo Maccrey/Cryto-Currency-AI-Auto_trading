@@ -766,6 +766,7 @@
     "pnl": 115504.94575133361,
     "drawdown": 0.002988448623484352,
     "boosted_entries": 2,
+    "zero_margin_buys": 51,
     "monthly_equity_krw": [
       10000000.0,
       10000000.0,
@@ -1073,6 +1074,93 @@
     "pnl": 116350.65708105825,
     "drawdown": 0.004397023383527543,
     "boosted_entries": 2
+  },
+  "guard_wait": {
+    "entries": 62,
+    "closed": 62,
+    "wins": 13,
+    "open": false,
+    "gross_buys": 8453708.968405843,
+    "fees": 8515.06593751008,
+    "drag": 27248.616534852015,
+    "price_pnl": 158412.0389696275,
+    "exits": {
+      "stop": 34,
+      "time": 27,
+      "model": 1
+    },
+    "best_trade": 148575.16474735367,
+    "pnl_without_best": -25926.808250088274,
+    "best_entry": 1689267900,
+    "pnl_per_buy_krw": 0.014508230287515304,
+    "signals": 4124,
+    "blocked": {
+      "uncertainty": 3473,
+      "history": 180,
+      "risk": 8,
+      "cooldown": 20,
+      "shock": 6
+    },
+    "profit_factor": 3.238766239268869,
+    "bars_exposed": 473,
+    "missing_while_open": 0,
+    "rallies": {
+      "events": 4028,
+      "entered": 13,
+      "exposed": 31
+    },
+    "net": 0.01226483564972658,
+    "pnl": 122648.3564972654,
+    "drawdown": 0.002741241294272223,
+    "boosted_entries": 2,
+    "last_two_years": {
+      "net": -0.0013034910725859827,
+      "pnl": -13212.003492224962,
+      "drawdown": 0.001512884418963245
+    }
+  },
+  "guard_rolling": {
+    "entries": 102,
+    "closed": 102,
+    "wins": 25,
+    "open": false,
+    "gross_buys": 16973677.907733016,
+    "fees": 17023.370667644333,
+    "drag": 54475.22345086466,
+    "price_pnl": 170825.93858358965,
+    "exits": {
+      "stop": 53,
+      "time": 47,
+      "model": 2
+    },
+    "best_trade": 159388.45904063672,
+    "pnl_without_best": -60061.11457555607,
+    "best_entry": 1689267900,
+    "pnl_per_buy_krw": 0.005851845722831127,
+    "signals": 4124,
+    "blocked": {
+      "uncertainty": 3391,
+      "cooldown": 31,
+      "risk": 4,
+      "shock": 5
+    },
+    "profit_factor": 1.8844714338548894,
+    "bars_exposed": 799,
+    "missing_while_open": 0,
+    "rallies": {
+      "events": 4028,
+      "entered": 15,
+      "exposed": 42
+    },
+    "net": 0.009932734446508107,
+    "pnl": 99327.34446508065,
+    "drawdown": 0.0075772270774996375,
+    "boosted_entries": 2,
+    "last_two_years": {
+      "net": -0.0020559243012228112,
+      "pnl": -20806.228544371203,
+      "drawdown": 0.0031180955004980193
+    }
   },
   "hold10": {
     "net": -0.002919805301721534,
