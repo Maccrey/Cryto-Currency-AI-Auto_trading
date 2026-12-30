@@ -20,7 +20,7 @@ from app.ai.forecasts import issue, settle
 from app.ai.market import seed_history
 from app.ai.model import LEGACY_VERSION, REFIT, VERSION, Network, breakout, train
 from app.ai.portable import dump_model, load_model
-from app.ai.policy import Account, Decision, Limits
+from app.ai.policy import TAPER_FROM, Account, Decision, Limits
 from app.ai.preferences import Conflict, DemoSettings, demo_config
 from app.ai.retention import maintain
 
@@ -89,6 +89,7 @@ class Engine:
         self.previous = self.total = self.price = self.change = None
         self.at = self.cutoff = self.created = self.checked = 0
         self.model = self.report = self.progress = None
+        self.entry_buffer = 0.
         self.pending = None
         self.activations = []
         self.forecast_revision = 0
@@ -138,6 +139,7 @@ class Engine:
                     continue
                 self.model = Network.loads(model)
                 self.report, self.cutoff, self.created = report, cutoff, created
+                self.entry_buffer = self._local_buffer(report)
                 break
         selected = db.execute("SELECT applied,payload FROM imported_model WHERE id=1").fetchone()
         if selected:
@@ -151,6 +153,12 @@ class Engine:
                 if self.decision.ts < self.imported_at:
                     self.decision = Decision("hold", 0., "wait", self.imported_at, None, self.cutoff)
         self.publish()
+
+    @staticmethod
+    def _local_buffer(report):
+        # Older local reports only have MAE. A downloaded model may replace
+        # the weights, but never override this market's local risk allowance.
+        return float(report.get("entry", {}).get("buffer", report.get("mae") or 0.))
 
     def model_info(self):
         with self.config_lock:
@@ -234,6 +242,7 @@ class Engine:
                 self.imported_at = 0
                 self.generation += 1
                 self.model = self.report = self.pending = None
+                self.entry_buffer = 0.
                 self.cutoff = self.created = 0
                 self.activations = []
                 self.refit_requested = True
@@ -344,6 +353,7 @@ class Engine:
                 self.imported_at = 0
             self.model, self.report, self.created = self.pending
             self.cutoff = self.report["cutoff"]
+            self.entry_buffer = self._local_buffer(self.report)
             self.pending = None
         delta = 0.
         if (self.total is not None and now - self.previous <= 60
@@ -371,14 +381,15 @@ class Engine:
                     reason = "stale"
                 decision = Decision("hold", 0., reason, now, prediction, self.cutoff)
             elif account.last_decision < bucket:
-                decision, trade = account.decide(now, price, prediction, self.cutoff, move, self.limits)
+                decision, trade = account.decide(now, price, prediction, self.cutoff, move, self.limits,
+                                                 entry_buffer=self.entry_buffer)
         value = account.mark(price, self.limits)
         with db:
             db.execute("INSERT INTO ticks VALUES(?,?,?)", (now, price, delta))
             settled = settle(db, now)
             issued = issue(db, now, price, prediction, self.cutoff, self.limits.factor)
             if first and decision.ts == now:
-                decisions.record(db, bucket, decision, price, self.limits, detected)
+                decisions.record(db, bucket, decision, price, self.limits, detected, self.entry_buffer)
             db.execute("INSERT OR REPLACE INTO portfolio VALUES(1,?)", (
                 json.dumps(dict(account=asdict(account), decision=asdict(decision),
                                 at=now, total=total), allow_nan=False),))
@@ -426,7 +437,8 @@ class Engine:
             imported=bool(self.imported_at),
             forecast_revision=self.forecast_revision,
             at=self.at, change=self.change, decision=asdict(self.decision), signals=self.activations,
-            decision_review=self.decision_review, required_move=(1 + self.limits.edge) / self.limits.factor - 1,
+            decision_review=self.decision_review, entry_buffer=self.entry_buffer, taper_from=TAPER_FROM,
+            required_move=(1 + self.limits.edge + self.entry_buffer) / self.limits.factor - 1,
             cutoff=self.cutoff, created=self.created, report=self.report, edge=self.limits.edge,
             demo=dict(net=net, drawdown=account.drawdown, wins=account.wins, closed=account.closed,
                       initial=account.initial, pnl=value - account.initial, fill_count=self.fill_count,

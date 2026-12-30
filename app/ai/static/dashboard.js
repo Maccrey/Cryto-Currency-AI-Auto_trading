@@ -613,6 +613,7 @@ const messages = {
 };
 const holdLabels = {
   edge: '순수익 기준 미달',
+  uncertainty: '예측 오차 반영 후 미달',
   risk: '주문·손실 한도',
   wait: '주문 시간 경과',
   cooldown: '재진입 대기',
@@ -647,9 +648,35 @@ function decisionReview(d) {
     best ? '기준 미달 중 최고 ' + percent(best.net, 3) + ' / 당시 기준 ' + percent(best.edge, 3) : '',
   );
   set(
+    'entryRule',
+    Number.isFinite(d.entry_buffer)
+      ? '설정 기준 ' +
+          percent(d.edge, 3) +
+          '에 예측 오차 ' +
+          number(d.entry_buffer * 100, 3) +
+          '%p를 더해 예상 순수익률 ' +
+          percent(d.edge + d.entry_buffer, 3) +
+          ' 초과 시 매수를 검토합니다.'
+      : '',
+  );
+  set(
     'moveRequired',
     '현재 비용 포함 매수 기준은 시세 상승률 ' + percent(d.required_move, 3) + ' 초과입니다.',
   );
+  const comparison = d.report?.entry_comparison;
+  $('entryComparison').hidden = !comparison;
+  if (comparison) {
+    const outcome = (net, buys) => (buys ? percent(net, 4) + ' (매수 ' + buys + '회)' : '매수 없음');
+    set(
+      'entryComparison',
+      '최근 ' +
+        comparison.days +
+        '일 과거 모의 검증 · 기존 ' +
+        outcome(comparison.previous_net, comparison.previous_buys) +
+        ' → 새 기준 ' +
+        outcome(comparison.net, comparison.buys),
+    );
+  }
   set('breakoutCount', r.breakouts + '회');
   set(
     'breakoutLearning',
@@ -763,11 +790,15 @@ function update(d) {
   const reason =
     action.reason === 'model'
       ? action.side === 'buy'
-        ? '가용 현금 기준 데모 매수'
+        ? action.prediction > d.taper_from
+          ? '예측값이 커서 주문 비중을 줄여 데모 매수했습니다.'
+          : '가용 현금 기준 데모 매수'
         : '보유 ' + symbol + ' 수량 기준 데모 매도'
       : action.reason === 'edge'
-        ? '예상 순수익률이 매수 기준 ' + percent(d.edge) + ' 이하입니다.'
-        : messages[action.reason];
+        ? '예상 순수익률이 기본 기준 ' + percent(d.edge, 3) + ' 이하입니다.'
+        : action.reason === 'uncertainty'
+          ? '예측 오차를 반영한 매수 기준 ' + percent(d.edge + d.entry_buffer, 3) + ' 이하입니다.'
+          : messages[action.reason];
   set(
     'reason',
     !d.online

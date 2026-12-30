@@ -20,16 +20,21 @@ test('Decision history distinguishes missed breakouts from demo fills', async (t
     const response = await route.fetch();
     const d = await response.json();
     d.demo.fill_count = 0;
-    d.required_move = 0.005012;
+    d.enabled = d.online = true;
+    d.decision = { ...d.decision, side: 'hold', prediction: 0.0032, reason: 'uncertainty' };
+    d.edge = 0.0008;
+    d.entry_buffer = 0.003;
+    d.required_move = 0.00802;
     d.report = { ...d.report, breakout: { samples: 14, wins: 2, adjustment: 0 } };
+    d.report.entry_comparison = { days: 5, previous_net: -0.00015, previous_buys: 2, net: 0, buys: 0 };
     d.decision_review = {
       hours: 14,
       count: 168,
       buys: 0,
-      holds: { edge: 166, stale: 2 },
+      holds: { edge: 165, uncertainty: 1, stale: 2 },
       first: d.now - 50100,
       latest: d.now,
-      best: { net: -0.00389, edge: 0.0008 },
+      best: { net: 0.0032, edge: 0.0038 },
       breakouts: 2,
       recent: [
         { ts: d.now, side: 'hold', reason: 'edge', prediction: -0.004, pending: true },
@@ -44,16 +49,21 @@ test('Decision history distinguishes missed breakouts from demo fills', async (t
   const content = await review.innerText();
   for (const label of [
     '판단 168회 · 매수 0회',
-    '순수익 기준 미달 166회',
+    '순수익 기준 미달 165회',
+    '예측 오차 반영 후 미달 1회',
     '모델 만료 2회',
-    '-0.389%',
-    '+0.501%',
+    '+0.320% / 당시 기준 +0.380%',
+    '설정 기준 +0.080%에 예측 오차 0.300%p',
+    '예상 순수익률 +0.380% 초과',
+    '최근 5일 과거 모의 검증 · 기존 -0.0150% (매수 2회) → 새 기준 매수 없음',
+    '+0.802%',
     '14건 중 이익 2건',
     '채점 대기',
     '매도 가정 +0.270%',
   ])
     assert.ok(content.includes(label), label);
   assert.equal(await page.locator('#fillCount').innerText(), '0건');
+  assert.match(await page.locator('#reason').innerText(), /예측 오차를 반영한 매수 기준 \+0\.380%/);
   for (const width of [1440, 850, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     assert.ok(

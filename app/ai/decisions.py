@@ -8,13 +8,13 @@ from app.ai.data import STEP
 REVIEW_HOURS = 14
 
 
-def record(db, bucket, decision, price, limits, is_breakout):
+def record(db, bucket, decision, price, limits, is_breakout, entry_buffer=0.):
     # A restart in the same bucket must not replace the first observation.
     db.execute("""INSERT INTO decision_log
                   (bucket, ts, cutoff, price, side, reason, prediction, edge, factor, breakout)
                   VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(bucket) DO NOTHING""",
                (bucket, decision.ts, decision.model_at, price, decision.side, decision.reason,
-                decision.prediction, limits.edge, limits.factor, int(is_breakout)))
+                decision.prediction, limits.edge + entry_buffer, limits.factor, int(is_breakout)))
 
 
 def review(db, now):
@@ -36,7 +36,8 @@ def review(db, now):
         counts[side] += 1
         if side == "hold":
             holds[reason] += 1
-        if reason == "edge" and prediction is not None and (best is None or prediction > best["net"]):
+        if (reason in ("edge", "uncertainty") and prediction is not None
+                and (best is None or prediction > best["net"])):
             best = dict(ts=ts, net=prediction, edge=edge)
         if detected:
             # Same horizon as the chart. This simple close-to-close comparison

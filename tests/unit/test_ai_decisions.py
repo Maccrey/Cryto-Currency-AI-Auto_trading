@@ -8,8 +8,8 @@ import pytest
 
 from app.ai import decisions
 from app.ai.data import DAY, HORIZON, LOOKBACK, MARKET, STEP, WEEK, Window, connect, windows
-from app.ai.model import LEGACY_VERSION, VERSION, Network, breakout, calibrate
-from app.ai.policy import Account, Decision, Limits
+from app.ai.model import LEGACY_VERSION, VERSION, Network, breakout, calibrate, entry_margins, train
+from app.ai.policy import TAPER_FROM, Account, Decision, Limits
 from app.ai.portable import dump_model, load_model
 from app.ai.retention import KEEP_QUOTES, maintain
 from app.ai.runtime import Engine
@@ -104,6 +104,94 @@ def test_one_winner_and_cost_sensitive_breakouts_cannot_raise_forecasts():
         _, scale, report = calibrate(w, y, raw, L, STRESS)
         assert .5 <= scale <= 1.5
         assert report["stress_trimmed"] < L.edge and report["adjustment"] == 0
+
+
+def test_entry_margin_uses_only_settled_errors_and_shrinks_candidate_bias():
+    w, pred, y = opportunities()
+    times = w.boundaries
+    y[:] = pred
+    pred[::12] = np.where(np.isfinite(pred[::12]), .009, np.nan)
+    margins, report = entry_margins(times, y, pred, L, T)
+    settled = np.isfinite(pred) & (times + HORIZON < T)
+    count = np.sum(settled & (pred > L.edge))
+    mae = .014 * count / settled.sum()
+    assert report["candidates"] == count and report["samples"] == settled.sum()
+    assert report["mae"] == pytest.approx(mae)
+    assert report["buffer"] == pytest.approx((.014 * count + 12 * mae) / (count + 12))
+    assert report["mae"] < report["buffer"] < .014
+    cut = T - 2 * DAY
+    y[times + HORIZON >= cut - STEP] = -.05
+    changed, later = entry_margins(times, y, pred, L, T)
+    past = times < cut + HORIZON
+    np.testing.assert_array_equal(margins[past], changed[past])
+    assert later["buffer"] > report["buffer"]
+    _, empty = entry_margins(times, np.full_like(y, np.nan), pred, L, T)
+    assert empty["samples"] == empty["buffer"] == 0
+
+
+def test_uncertainty_does_not_rewrite_forecasts_or_block_exits():
+    def entry(pred, buffer=.003):
+        account = Account(L.initial, L.initial)
+        decision, _ = account.decide(T, 1000, pred, T-STEP, 0, L, entry_buffer=buffer)
+        assert decision.prediction == pred
+        return account, decision
+
+    assert entry(.003, None)[1].side == "buy"
+    assert entry(L.edge)[1].reason == "edge"
+    assert entry(L.edge + .003)[1].reason == "uncertainty"
+    assert entry(.01, np.nan)[1].reason == "history"
+    assert entry(.01)[1].percent < entry(.01, None)[1].percent
+    account, normal = entry(TAPER_FROM)
+    assert entry(TAPER_FROM * 2)[1].percent == pytest.approx(normal.percent / 4)
+    assert entry(TAPER_FROM * 2, None)[1].percent == normal.percent
+    action, trade = account.decide(T+STEP, 1000, -.03, T-STEP, 0, L, entry_buffer=.15)
+    assert trade and action.side == "sell" and not account.qty
+
+
+def test_durable_buffer_and_decision_threshold_leave_chart_unchanged(tmp_path):
+    cfg = replace(load_settings(), storage_dir=tmp_path, auto_trading_enabled=True,
+                  auto_promote_to_live=False, trading_mode="demo", trade_market=MARKET, trade_coin="XRP")
+    engine = Engine(cfg)
+    with closing(connect(engine.root)) as db:
+        db.executemany("INSERT INTO ticks VALUES(?,?,?)", rally())
+        report = dict(version=VERSION, cutoff=T-STEP, limits=asdict(engine.limits), mae=.002,
+                      entry=dict(buffer=.004))
+        weights = replace(network(), intercept=.4).dumps()
+        db.execute("INSERT INTO models VALUES(?,?,?,?)", (T-STEP, T, json.dumps(report), weights))
+        engine.restore(db)
+        engine.on_tick(db, T+1, 1003., 1000., 0.)
+        state = engine.state()
+        assert state["entry_buffer"] == .004
+        assert state["decision"]["reason"] == "uncertainty"
+        assert state["decision"]["prediction"] == pytest.approx(.004)
+        edge = engine.limits.edge + .004
+        assert state["required_move"] == pytest.approx((1+edge)/engine.limits.factor - 1)
+        assert state["decision_review"]["best"]["edge"] == pytest.approx(edge)
+        assert not state["demo"]["fill_count"]
+        expected = round(1003 * 1.004 / engine.limits.factor)
+        assert db.execute("SELECT estimate FROM price_forecasts").fetchone() == (expected,)
+        assert Engine._local_buffer({"mae": .003}) == .003
+
+
+def test_training_compares_policies_on_one_forecast_stream_without_booking_trades(tmp_path, monkeypatch):
+    calls = []
+
+    def past_predictions(w, y, progress):
+        calls.append(w.boundaries[-1])
+        raw = np.where(w.valid, -.018, np.nan)
+        raw[-25] = .011
+        return raw, 1
+
+    monkeypatch.setattr("app.ai.model.walk_forward", past_predictions)
+    with closing(connect(tmp_path)) as db:
+        db.executemany("INSERT INTO ticks VALUES(?,?,?)", ((ts, 1000., 1.) for ts in range(T-2*DAY, T, 60)))
+        _, report = train(db, T, L)
+        comparison = report["entry_comparison"]
+        assert calls == [T] and comparison["previous_buys"] == 1
+        assert comparison["previous_net"] < 0
+        assert comparison["net"] == comparison["buys"] == report["validation"]["net"] == 0
+        assert not db.execute("SELECT 1 FROM trades").fetchone()
+        assert json.loads(db.execute("SELECT report FROM models").fetchone()[0])["entry_comparison"] == comparison
 
 
 def test_market_calibration_keeps_flat_costs_and_does_not_change_weak_breakouts():

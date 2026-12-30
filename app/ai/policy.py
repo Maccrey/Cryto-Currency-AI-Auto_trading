@@ -8,6 +8,10 @@ from app.ai.data import DAY, HORIZON, STEP
 from app.core.trading_profile import get_trading_profile
 from app.services.execution.costs import estimated_execution_drag
 
+# Above twice the demo's maximum stop distance, very large point forecasts
+# should not, on their own, justify the largest possible order.
+TAPER_FROM = .02
+
 
 @dataclass(frozen=True)
 class Limits:
@@ -138,7 +142,7 @@ class Account:
             return self._sell(now, price, 1., "stop" if stop else "time", None, model_at, limits)
         return None
 
-    def decide(self, now, price, prediction, model_at, change, limits):
+    def decide(self, now, price, prediction, model_at, change, limits, *, entry_buffer=0.):
         """One actionable decision per closed bar, as a fraction of cash or held coins."""
         def hold(reason):
             return Decision("hold", 0., reason, now, prediction, model_at), None
@@ -161,6 +165,14 @@ class Account:
             return self._sell(now, price, fraction, "model", prediction, model_at, limits)
         if prediction <= edge:
             return hold("edge")
+        # Only historical comparisons pass None to reproduce the prior rule.
+        # Keep the forecast itself unchanged for the chart and the trade ledger.
+        if entry_buffer is not None:
+            if not isfinite(entry_buffer) or entry_buffer < 0:
+                return hold("history")
+            edge += entry_buffer
+            if prediction <= edge:
+                return hold("uncertainty")
         if now < self.ready:
             return hold("cooldown")
         if not limits.crash < change < limits.surge:
@@ -169,6 +181,8 @@ class Account:
         budget = min(max(0., limits.daily_loss + min(0., self.today)), self.cash * limits.risk)
         loss = 1 - (1 - limits.stop) * limits.factor
         weight = limits.max_weight * min(1., (prediction - edge) / loss)
+        if entry_buffer is not None and prediction > TAPER_FROM:
+            weight *= (TAPER_FROM / prediction) ** 2
         amount = min(available * weight, budget / loss)
         fill = price * (1 + limits.drag)
         qty = floor(amount / ((1 + limits.fee) * fill) * 1e8) / 1e8

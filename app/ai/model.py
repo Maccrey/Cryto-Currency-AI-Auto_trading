@@ -230,7 +230,34 @@ def calibrate(w, y, raw, limits, stressed):
     return calibrated, scale, stats
 
 
-def simulate(w: Window, pred, limits: Limits):
+def entry_margins(times, outcomes, predictions, limits, end):
+    """Price the uncertainty of a new entry using only earlier, settled tests.
+
+    Both arrays are already net of trading costs. Shrink the estimated bias of
+    the smaller buy-candidate group towards one holding period of typical errors.
+    """
+    settled = times + HORIZON
+    errors = predictions - outcomes
+    valid = np.isfinite(errors)
+    candidates = predictions > limits.edge
+    prior = HORIZON // STEP
+
+    def estimate(cutoff):
+        past = valid & (settled < cutoff)
+        subset = errors[past & candidates]
+        mae = float(np.abs(errors[past]).mean()) if past.any() else 0.
+        bias = float((subset.sum() + prior * mae) / (len(subset) + prior))
+        return dict(samples=int(past.sum()), candidates=len(subset), mae=mae,
+                    bias=bias, buffer=max(mae, bias))
+
+    margins = np.zeros(len(times))
+    for cut in range(int(end) - WEEK + WARMUP, int(end), REFIT):
+        test = (times >= cut) & (times < cut + REFIT)
+        margins[test] = estimate(cut - STEP)["buffer"]
+    return margins, estimate(end)
+
+
+def simulate(w: Window, pred, limits: Limits, *, margins=None):
     """Replay every observed quote while holding, using the demo decision function."""
     account = Account(limits.initial, limits.initial)
     points, fills = [], []
@@ -248,7 +275,8 @@ def simulate(w: Window, pred, limits: Limits):
         result = account.protect(t, price, limits, 0)
         if not result and np.isfinite(pred[i]):
             change = price / w.ticks[max(left-20, 0), 1] - 1
-            result = account.decide(t, price, float(pred[i]), 0, change, limits)
+            margin = float(margins[i]) if margins is not None else None
+            result = account.decide(t, price, float(pred[i]), 0, change, limits, entry_buffer=margin)
         if result and result[1]:
             fills.append(result[1])
         account.mark(price, limits)
@@ -270,13 +298,8 @@ def simulate(w: Window, pred, limits: Limits):
                 fills=[[int(t[0]), t[1], t[2], t[7]] for t in fills])
 
 
-def train(db, cutoff: int, limits: Limits, *, save=True, progress=None):
-    """Only the final deployable model uses all settled labels in the trailing week."""
-    ticks = observations(db, cutoff - WEEK, cutoff)
-    w = windows(ticks, cutoff)
-    if cutoff - ticks[-1, 0] > 60:
-        raise ValueError("No fresh observations at the training cutoff")
-    y, feedback = outcomes(w, limits, settled_returns(db, cutoff))
+def fit_policy(w, y, limits, progress=None):
+    """Fit the deployed network and derive its order rules from earlier hourly tests."""
     known = np.isfinite(y)
     if known.sum() < MIN_SAMPLES:
         raise ValueError("Insufficient settled returns")
@@ -285,19 +308,38 @@ def train(db, cutoff: int, limits: Limits, *, save=True, progress=None):
         raise ValueError("Insufficient validation history")
     stressed = replace(limits, slippage=limits.slippage*2)
     predictions, scale, review = calibrate(w, y, raw, limits, stressed)
-    validation = simulate(w, predictions, limits)
-    stress = simulate(w, predictions, stressed)
+    margins, entry = entry_margins(w.boundaries, y, predictions, limits, w.boundaries[-1])
     network = fit(w.features[known], y[known], w.boundaries[known])
     network.breakout_adjustment = review["adjustment"]
     network.forecast_scale = scale
     network.neutral = limits.factor - 1
+    return network, entry, predictions, margins, folds, review
+
+
+def train(db, cutoff: int, limits: Limits, *, save=True, progress=None):
+    """Only the final deployable model uses all settled labels in the trailing week."""
+    ticks = observations(db, cutoff - WEEK, cutoff)
+    w = windows(ticks, cutoff)
+    if cutoff - ticks[-1, 0] > 60:
+        raise ValueError("No fresh observations at the training cutoff")
+    y, feedback = outcomes(w, limits, settled_returns(db, cutoff))
+    network, entry, predictions, margins, folds, review = fit_policy(w, y, limits, progress)
+    validation = simulate(w, predictions, limits, margins=margins)
+    stress = simulate(w, predictions, replace(limits, slippage=limits.slippage*2), margins=margins)
+    # Same forecasts, cash, quotes and costs. Do not persist a second curve or
+    # let the comparison select an order rule using the just-evaluated period.
+    previous = simulate(w, predictions, limits)
+    comparison = dict(days=(WEEK-WARMUP)//DAY, previous_net=previous["net"],
+                      previous_buys=previous["closed"] + int(previous["open"]),
+                      net=validation["net"], buys=validation["closed"] + int(validation["open"]))
+    known = np.isfinite(y)
     tested = np.isfinite(predictions) & known
     report = dict(version=VERSION, cutoff=cutoff, ticks=len(ticks), first=float(ticks[0,0]),
                   last=float(ticks[-1,0]), samples=int(known.sum()), feedback=feedback,
                   tests=int(tested.sum()), folds=folds, validation=validation, stress_net=stress["net"],
                   mae=float(np.abs(predictions[tested]-y[tested]).mean()) if tested.any() else None,
                   limits=asdict(limits), cost=1/limits.factor - 1, breakout=review,
-                  forecast_scale=scale)
+                  forecast_scale=network.forecast_scale, entry=entry, entry_comparison=comparison)
     if save:
         weights = network.dumps()
         if not np.allclose(Network.loads(weights).predict(w.features[known]), network.predict(w.features[known])):

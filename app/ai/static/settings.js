@@ -52,7 +52,7 @@ function preview() {
   $('autoNote').textContent = !saved.demo.server_enabled
     ? '서버의 AUTO_TRADING_ENABLED 설정이 꺼져 있어 관찰 모드로만 실행합니다.'
     : fields.enabled.checked
-      ? 'AI가 5분마다 매수·매도·홀드를 결정합니다. 조건을 변경하면 다시 학습합니다.'
+      ? 'AI가 5분마다 판단합니다. 매수 기준에 최근 검증 오차를 더하고 예상 순수익률이 2%를 넘으면 비중을 줄입니다. 조건을 변경하면 다시 학습합니다.'
       : '자동매매를 끄면 학습과 예측은 계속하고 보유분은 손절 또는 시간 만료 시 청산합니다.';
 }
 
