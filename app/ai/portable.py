@@ -13,7 +13,7 @@ import zlib
 import numpy as np
 
 from app.ai.data import STEP, HORIZON, LOOKBACK
-from app.ai.model import Network, VERSION
+from app.ai.model import LEGACY_VERSION, Network, VERSION
 
 MAX_FILE = 128 * 1024
 FORMAT = "orbit-net-1"
@@ -24,8 +24,11 @@ FEATURES = ["log_return_1", "log_return_3", "log_return_12", "log_return_48",
 SPEC = dict(format=FORMAT, version=VERSION, step=STEP, lookback=LOOKBACK, horizon=HORIZON, features=FEATURES)
 
 
-def assumptions(limits):
-    return {k: v for k, v in asdict(limits).items() if k in {"fee", "spread", "slippage", "stop"}}
+def assumptions(limits, version=VERSION):
+    keys = {"fee", "spread", "slippage", "stop"}
+    if version == VERSION:
+        keys.add("edge")
+    return {k: v for k, v in asdict(limits).items() if k in keys}
 
 
 def dump_model(model, market, limits, cutoff, created):
@@ -67,7 +70,9 @@ def _unpack(data):
 def load_model(data, market, limits):
     try:
         obj = _unpack(data)
-        if not isinstance(obj, dict) or any(obj.get(k) != v for k, v in SPEC.items()):
+        if not isinstance(obj, dict) or obj.get("version") not in (VERSION, LEGACY_VERSION):
+            raise ValueError
+        if any(obj.get(k) != v for k, v in SPEC.items() if k != "version"):
             raise ValueError
         cutoff, created = obj["cutoff"], obj["created"]
         now = time.time()
@@ -75,22 +80,27 @@ def load_model(data, market, limits):
                 or type(created) not in (int, float) or not cutoff <= created <= now):
             raise ValueError
         fields = obj["network"]
+        required = {"mean", "scale", "weights", "bias", "output", "intercept"}
+        if obj["version"] == VERSION:
+            required.update(("breakout_adjustment", "forecast_scale", "neutral"))
         if (not isinstance(fields, dict)
-                or set(fields) != {"mean", "scale", "weights", "bias", "output", "intercept"}
+                or set(fields) != required
                 or type(obj["zero_prediction"]) not in (int, float)):
             raise ValueError
         for value in fields.values():
             if np.asarray(value).dtype.kind not in "iuf":
                 raise ValueError
         model = Network.loads(json.dumps(fields, allow_nan=False))
-        if (np.min(model.scale) < 1e-12 or any(np.max(np.abs(a)) > 1e6 for a in vars(model).values())
+        if (model.breakout_adjustment > limits.stop or np.min(model.scale) < 1e-12
+                or (model.forecast_scale != 1. and not math.isclose(model.neutral, limits.factor - 1))
+                or any(np.max(np.abs(a)) > 1e6 for a in vars(model).values())
                 or not math.isclose(float(model.predict(np.zeros(14))), obj["zero_prediction"], abs_tol=1e-12)):
             raise ValueError
     except (BadZipFile, zlib.error, RuntimeError, EOFError, TypeError, ValueError, OverflowError, KeyError):
         raise ValueError("모델 형식, 버전, 학습 시각 또는 가중치를 확인하세요.") from None
     if obj.get("market") != market:
         raise ValueError("선택한 거래쌍과 모델의 거래쌍이 다릅니다.")
-    if obj.get("assumptions") != assumptions(limits):
-        raise ValueError("모델의 수수료, 스프레드, 슬리피지 또는 손절 기준이 현재 설정과 다릅니다.")
+    if obj.get("assumptions") != assumptions(limits, obj["version"]):
+        raise ValueError("모델의 거래 비용, 손절 또는 최소 예상 순수익률이 현재 설정과 다릅니다.")
     # No imported performance or account metrics are trusted.
     return model, dict(cutoff=cutoff, version=VERSION, limits=asdict(limits), imported=True), created

@@ -12,9 +12,30 @@ from app.ai.forecasts import replay_points
 from app.ai.policy import Account, Limits
 
 MIN_SAMPLES = 360
-VERSION = "net-1h-v3"
+LEGACY_VERSION = "net-1h-v3"
+VERSION = "net-1h-v4"
 REFIT = 3600
 WARMUP = 2 * DAY
+MIN_BREAKOUTS = 5
+
+
+def breakout(x):
+    """Closed five-minute bar above the previous hour's high on increased turnover.
+
+    The body must span half the preceding hour's range. Divide all prices by
+    the close to recover the comparison from the same 14 causal features.
+    """
+    x = np.asarray(x)
+    high, low = x[..., 8], x[..., 9]
+    body = -np.expm1(-x[..., 0])
+    width = (low - high) / ((1 + high) * (1 + low))
+    return ((high > 0) & (low >= high) & (x[..., 10] > 0)
+            & (body > 0) & (body + 1e-12 >= .5 * width))
+
+
+def calibrated_return(raw, signal, neutral, scale, adjustment):
+    # Never extrapolate the ordinary-market slope into a rare breakout.
+    return np.where(signal, raw + adjustment, neutral + scale * (raw - neutral))
 
 
 @dataclass
@@ -25,6 +46,9 @@ class Network:
     bias: np.ndarray
     output: np.ndarray
     intercept: float
+    breakout_adjustment: float = 0.
+    forecast_scale: float = 1.
+    neutral: float = 0.
 
     def activations(self, x):
         inputs = np.clip((x - self.mean) / self.scale, -4, 4)
@@ -32,7 +56,8 @@ class Network:
         return inputs, hidden
 
     def predict(self, x):
-        return (self.activations(x)[1] @ self.output + self.intercept) / 100
+        net = (self.activations(x)[1] @ self.output + self.intercept) / 100
+        return calibrated_return(net, breakout(x), self.neutral, self.forecast_scale, self.breakout_adjustment)
 
     def dumps(self):
         return json.dumps({k: np.asarray(v).tolist() for k, v in asdict(self).items()}, allow_nan=False)
@@ -40,12 +65,16 @@ class Network:
     @classmethod
     def loads(cls, s):
         net = cls(**{k: np.asarray(v, dtype=float) for k, v in json.loads(s).items()})
-        expected = ((14,), (14,), (14, 16), (16,), (16,), ())
+        expected = ((14,), (14,), (14, 16), (16,), (16,), (), (), (), ())
         for value, shape in zip(vars(net).values(), expected, strict=True):
-            if value.shape != shape or not np.isfinite(value).all():
+            if np.shape(value) != shape or not np.isfinite(value).all():
                 raise ValueError("Invalid weights in saved network")
-        if np.any(net.scale <= 0):
-            raise ValueError("Invalid input scale")
+        if (np.any(net.scale <= 0) or not 0 <= net.breakout_adjustment <= .01
+                or not .5 <= net.forecast_scale <= 1.5 or not -1 < net.neutral <= 0):
+            raise ValueError("Invalid input scale or breakout adjustment")
+        net.breakout_adjustment = float(net.breakout_adjustment)
+        net.forecast_scale = float(net.forecast_scale)
+        net.neutral = float(net.neutral)
         return net
 
 
@@ -143,6 +172,64 @@ def walk_forward(w, y, progress=None):
     return pred, folds
 
 
+def calibrate(w, y, raw, limits, stressed):
+    """Calibrate the single return output on settled out-of-sample errors.
+
+    Use the first signal of each non-overlapping holding period, including
+    missed and losing opportunities. A new fold only sees earlier raw forecasts
+    with complete labels at its training cutoff, never its own errors.
+    """
+    times = w.boundaries
+    known = w.valid & np.isfinite(raw) & np.isfinite(y)
+    signals = breakout(w.features) & w.valid & np.isfinite(raw)
+    neutral = limits.factor - 1  # Net return when the price stays flat.
+    selected = []
+    for i in np.flatnonzero(signals & np.isfinite(y)):
+        if not selected or times[i] >= times[selected[-1]] + HORIZON:
+            selected.append(i)
+    settled = times[selected] + HORIZON
+
+    def review(cutoff):
+        past = known & ~signals & (times + HORIZON < cutoff)
+        scale = 1.
+        if past.sum() >= DAY // STEP:
+            # Regress observed price moves on forecast moves with a ridge
+            # prior of one holding period at unit slope. Never flip direction.
+            target, forecast = y[past] - neutral, raw[past] - neutral
+            prior = (HORIZON // STEP) * np.mean(target ** 2)
+            denominator = forecast @ forecast + prior
+            if denominator:
+                scale = float(np.clip((forecast @ target + prior) / denominator, .5, 1.5))
+        idx = selected[:np.searchsorted(settled, cutoff)]
+        count = len(idx)
+        result = dict(samples=count, wins=int((y[idx] > 0).sum()),
+                      mean=float(y[idx].mean()) if count else None,
+                      stress_trimmed=None, adjustment=0.)
+        if count < MIN_BREAKOUTS:
+            return scale, result
+
+        # Drop the single best event and reprice the remaining exits with
+        # twice the slippage. A lone spike cannot create an upside adjustment.
+        kept = np.delete(idx, np.argmax(y[idx]))
+        net = y[kept]
+        stressed_mean = float(((1 + net) * (stressed.factor / limits.factor) - 1).mean())
+        result["stress_trimmed"] = stressed_mean
+        if stressed_mean > limits.edge:
+            errors = net - raw[kept]
+            uplift = float(errors.mean() - errors.std(ddof=1) / np.sqrt(len(errors)))
+            result["adjustment"] = min(.01, limits.stop, stressed_mean, max(0., uplift))
+        return scale, result
+
+    calibrated = raw.copy()
+    for cut in range(int(times[-1]) - WEEK + WARMUP, int(times[-1]), REFIT):
+        test = (times >= cut) & (times < cut + REFIT) & np.isfinite(raw)
+        if test.any():
+            scale, stats = review(cut - STEP)
+            calibrated[test] = calibrated_return(raw[test], signals[test], neutral, scale, stats["adjustment"])
+    scale, stats = review(times[-1])
+    return calibrated, scale, stats
+
+
 def simulate(w: Window, pred, limits: Limits):
     """Replay every observed quote while holding, using the demo decision function."""
     account = Account(limits.initial, limits.initial)
@@ -193,18 +280,24 @@ def train(db, cutoff: int, limits: Limits, *, save=True, progress=None):
     known = np.isfinite(y)
     if known.sum() < MIN_SAMPLES:
         raise ValueError("Insufficient settled returns")
-    predictions, folds = walk_forward(w, y, progress)
+    raw, folds = walk_forward(w, y, progress)
     if not folds:
         raise ValueError("Insufficient validation history")
+    stressed = replace(limits, slippage=limits.slippage*2)
+    predictions, scale, review = calibrate(w, y, raw, limits, stressed)
     validation = simulate(w, predictions, limits)
-    stress = simulate(w, predictions, replace(limits, slippage=limits.slippage*2))
+    stress = simulate(w, predictions, stressed)
     network = fit(w.features[known], y[known], w.boundaries[known])
+    network.breakout_adjustment = review["adjustment"]
+    network.forecast_scale = scale
+    network.neutral = limits.factor - 1
     tested = np.isfinite(predictions) & known
     report = dict(version=VERSION, cutoff=cutoff, ticks=len(ticks), first=float(ticks[0,0]),
                   last=float(ticks[-1,0]), samples=int(known.sum()), feedback=feedback,
                   tests=int(tested.sum()), folds=folds, validation=validation, stress_net=stress["net"],
                   mae=float(np.abs(predictions[tested]-y[tested]).mean()) if tested.any() else None,
-                  limits=asdict(limits), cost=1/limits.factor - 1)
+                  limits=asdict(limits), cost=1/limits.factor - 1, breakout=review,
+                  forecast_scale=scale)
     if save:
         weights = network.dumps()
         if not np.allclose(Network.loads(weights).predict(w.features[known]), network.predict(w.features[known])):

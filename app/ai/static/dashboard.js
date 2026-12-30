@@ -611,6 +611,68 @@ const messages = {
   time: '보유 시간 1시간이 지나 전량 청산했습니다.',
   stop: '손절 기준에 도달해 전량 청산했습니다.',
 };
+const holdLabels = {
+  edge: '순수익 기준 미달',
+  risk: '주문·손실 한도',
+  wait: '주문 시간 경과',
+  cooldown: '재진입 대기',
+  history: '시세·학습 대기',
+  stale: '모델 만료',
+  position: '보유 유지',
+  paused: '관찰 모드',
+  shock: '시세 급변',
+  minimum: '최소 매도액 미달',
+};
+function decisionReview(d) {
+  const r = d.decision_review;
+  $('decisionReview').hidden = !r;
+  if (!r) return;
+  const best = r.best,
+    learned = d.report?.breakout;
+  set('reviewTitle', '최근 ' + r.hours + '시간 · 판단 ' + r.count + '회 · 매수 ' + r.buys + '회');
+  set(
+    'reviewWindow',
+    r.count
+      ? stamp(r.first, 'full') + ' – ' + stamp(r.latest, 'full') + ' KST · 5분 간격'
+      : '다음 5분봉부터 판단 기록을 모읍니다.',
+  );
+  set(
+    'holdReasons',
+    Object.entries(r.holds)
+      .map(([key, count]) => (holdLabels[key] || '기타') + ' ' + count + '회')
+      .join(' · '),
+  );
+  set(
+    'bestSignal',
+    best ? '기준 미달 중 최고 ' + percent(best.net, 3) + ' / 당시 기준 ' + percent(best.edge, 3) : '',
+  );
+  set(
+    'moveRequired',
+    '현재 비용 포함 매수 기준은 시세 상승률 ' + percent(d.required_move, 3) + ' 초과입니다.',
+  );
+  set('breakoutCount', r.breakouts + '회');
+  set(
+    'breakoutLearning',
+    learned
+      ? '학습용 모의 진입 ' +
+          learned.samples +
+          '건 중 이익 ' +
+          learned.wins +
+          '건 · ' +
+          (learned.adjustment ? '예측 보정 +' + number(learned.adjustment * 100, 3) + '%p' : '상향 보정 없음')
+      : '돌파 사례를 수집하고 있습니다.',
+  );
+  $('breakoutNote').hidden = !r.recent.length;
+  const rows = r.recent.map((event) => {
+    const result = event.pending ? '채점 대기' : event.net == null ? '시세 누락' : percent(event.net, 3);
+    const label =
+      event.side === 'hold' ? holdLabels[event.reason] || '대기' : event.side === 'buy' ? '매수' : '매도';
+    return (
+      stamp(event.ts) + ' ' + label + ' · 예측 ' + percent(event.prediction, 3) + ' · 매도 가정 ' + result
+    );
+  });
+  set('breakoutRows', rows.join('\n'));
+}
 function position(d) {
   const a = d.demo,
     open = a.quantity > 0;
@@ -641,6 +703,7 @@ function update(d) {
   if (!old || old.markets.join() !== d.markets.join()) pairTabs(d);
   data = d;
   position(d);
+  decisionReview(d);
   offset = d.now * 1000 - Date.now();
   set('clock', stamp(d.now, 'clock'));
   $('connect').classList.toggle('ok', d.online);

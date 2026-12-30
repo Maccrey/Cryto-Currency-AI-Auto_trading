@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#090d17" />
     <title>Orbit · AI 트레이더</title>
     <link rel="icon" type="image/svg+xml" href="/assets/orbit.svg" />
-    <link rel="stylesheet" href="/assets/style.css?v=account" />
+    <link rel="stylesheet" href="/assets/style.css?v=decisions" />
     <script defer src="/assets/network.js"></script>
-    <script defer src="/assets/dashboard.js?v=account"></script>
+    <script defer src="/assets/dashboard.js?v=decisions"></script>
   </head>
   <body>
     <header>
@@ -163,6 +163,22 @@
           </div>
         </div>
         <p id="reason"></p>
+        <details id="decisionReview" hidden>
+          <summary><span id="reviewTitle">최근 판단</span></summary>
+          <div class="review-body">
+            <span id="reviewWindow"></span>
+            <div id="holdReasons"></div>
+            <p id="bestSignal"></p>
+            <p id="moveRequired"></p>
+            <div class="review-heading">상승 돌파 <b id="breakoutCount"></b></div>
+            <p id="breakoutLearning"></p>
+            <div id="breakoutRows"></div>
+            <small id="breakoutNote"
+              >최근 3건까지 표시합니다. 1시간 뒤 매도 가정은 왕복 비용만 적용한 비교값으로, 계좌 손익에서
+              제외됩니다.</small
+            >
+          </div>
+        </details>
         <section id="position" aria-label="데모 계좌 보유 현황" hidden>
           <div class="row position-head"><b id="positionStatus"></b><span id="positionQuantity"></span></div>
           <dl id="positionValues" hidden>

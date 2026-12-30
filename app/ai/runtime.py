@@ -14,10 +14,11 @@ import time
 
 import httpx
 
+from app.ai import decisions
 from app.ai.data import DAY, LOOKBACK, MARKET, STEP, WEEK, connect, import_week, market_root, observations, windows
 from app.ai.forecasts import issue, settle
 from app.ai.market import seed_history
-from app.ai.model import REFIT, VERSION, Network, train
+from app.ai.model import LEGACY_VERSION, REFIT, VERSION, Network, breakout, train
 from app.ai.portable import dump_model, load_model
 from app.ai.policy import Account, Decision, Limits
 from app.ai.preferences import Conflict, DemoSettings, demo_config
@@ -48,20 +49,20 @@ def ticker(client, clock=time.time, *, market=MARKET):
 
 def forecast(db, model, boundary):
     if model is None:
-        return None, []
+        return None, [], False
     ticks = observations(db, boundary - LOOKBACK * STEP, boundary)
     try:
         w = windows(ticks, boundary)
     except ValueError:
-        return None, []
+        return None, [], False
     if not w.valid[-1]:
-        return None, []
+        return None, [], False
     x = w.features[-1]
     signals = model.activations(x)
     prediction = float(model.predict(x))
     if not math.isfinite(prediction):
-        return None, []
-    return prediction, [layer.round(4).tolist() for layer in signals]
+        return None, [], False
+    return prediction, [layer.round(4).tolist() for layer in signals], bool(breakout(x))
 
 
 class Engine:
@@ -92,6 +93,7 @@ class Engine:
         self.activations = []
         self.forecast_revision = 0
         self.decision = Decision("hold", 0., "history", 0, None, 0)
+        self.decision_review = None
         self.training_error = None
         self.feed_error = False
         self.cleanup_error = False
@@ -125,10 +127,12 @@ class Engine:
             if self.previous == state.get("at"):
                 self.total = state.get("total")
         now = time.time()
+        self.decision_review = decisions.review(db, now)
         for cutoff, created, report, model in db.execute(
                 "SELECT cutoff,created,report,weights FROM models ORDER BY cutoff DESC"):
             report = json.loads(report)
-            if cutoff <= now and report.get("version") == VERSION and report["limits"] == asdict(self.limits):
+            if (cutoff <= now and report.get("version") in (VERSION, LEGACY_VERSION)
+                    and report["limits"] == asdict(self.limits)):
                 if cutoff + STEP > now:
                     self.pending = Network.loads(model), report, created
                     continue
@@ -354,9 +358,10 @@ class Engine:
         protection = account.protect(now, price, self.limits, self.cutoff)
         signals = self.activations
         prediction = None
+        detected = False
         if first:
             fresh = STEP <= now - self.cutoff <= 2 * REFIT
-            prediction, signals = forecast(db, self.model if fresh else None, bucket)
+            prediction, signals, detected = forecast(db, self.model if fresh else None, bucket)
         if protection:
             decision, trade = protection
         elif first:
@@ -372,6 +377,8 @@ class Engine:
             db.execute("INSERT INTO ticks VALUES(?,?,?)", (now, price, delta))
             settled = settle(db, now)
             issued = issue(db, now, price, prediction, self.cutoff, self.limits.factor)
+            if first and decision.ts == now:
+                decisions.record(db, bucket, decision, price, self.limits, detected)
             db.execute("INSERT OR REPLACE INTO portfolio VALUES(1,?)", (
                 json.dumps(dict(account=asdict(account), decision=asdict(decision),
                                 at=now, total=total), allow_nan=False),))
@@ -381,6 +388,8 @@ class Engine:
                 db.execute("INSERT OR REPLACE INTO equity VALUES(?,?)", (int(now), value))
         if issued or settled:
             self.forecast_revision = now
+        if first or settled:
+            self.decision_review = decisions.review(db, now)
         self.account, self.decision, self.activations = account, decision, signals
         self.recent.append(price)
         self.previous = self.at = now
@@ -417,6 +426,7 @@ class Engine:
             imported=bool(self.imported_at),
             forecast_revision=self.forecast_revision,
             at=self.at, change=self.change, decision=asdict(self.decision), signals=self.activations,
+            decision_review=self.decision_review, required_move=(1 + self.limits.edge) / self.limits.factor - 1,
             cutoff=self.cutoff, created=self.created, report=self.report, edge=self.limits.edge,
             demo=dict(net=net, drawdown=account.drawdown, wins=account.wins, closed=account.closed,
                       initial=account.initial, pnl=value - account.initial, fill_count=self.fill_count,
