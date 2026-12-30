@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#090d17" />
+    <title>거래 설정 · Orbit AI</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/orbit.svg" />
+    <link rel="stylesheet" href="/assets/style.css?v=markets" />
+    <link rel="stylesheet" href="/assets/settings.css?v=markets" />
+    <script defer src="/assets/settings.js?v=markets"></script>
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <a class="brand" href="/dashboard"><img src="/assets/orbit.svg" alt="" />Orbit<span>AI</span></a>
+        <div class="divider"></div>
+        <span class="caption">거래 설정</span>
+        <div class="tools">
+          <span class="status ok"><i></i><span id="runtime">AI 데모</span></span>
+          <a class="back" href="/dashboard"
+            ><svg viewBox="0 0 24 24"><path d="M10 5l-7 7 7 7M3 12h18" /></svg>대시보드</a
+          >
+        </div>
+      </div>
+    </header>
+    <main>
+      <p id="loading" role="status">설정을 불러오는 중입니다.</p>
+      <form id="login" class="panel auth" method="post" hidden>
+        <div class="lock">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="4" y="10" width="16" height="12" rx="3" />
+            <path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v3" />
+          </svg>
+        </div>
+        <h1>거래 설정 로그인</h1>
+        <p>설정을 확인하거나 변경하려면 비밀번호를 입력하세요.</p>
+        <div class="grid">
+          <label
+            >설정 비밀번호<span
+              ><input
+                id="password"
+                type="password"
+                required
+                maxlength="128"
+                autocomplete="current-password" /></span
+          ></label>
+        </div>
+        <div class="actions"><button type="submit" class="primary">로그인</button></div>
+        <p id="loginMessage" class="feedback" role="status"></p>
+      </form>
+      <div class="row title" id="title" hidden>
+        <h1>거래 설정</h1>
+        <div class="tabs" role="group" aria-label="편집할 설정">
+          <button type="button" data-mode="demo" aria-pressed="true">데모 모드</button>
+          <button type="button" data-mode="live" aria-pressed="false">실거래</button>
+        </div>
+      </div>
+      <div class="session-row" id="session" hidden>
+        <span id="sessionNote"></span>
+        <div>
+          <button id="openPassword" type="button" aria-haspopup="dialog">비밀번호 변경</button>
+          <button id="logout" type="button">로그아웃</button>
+        </div>
+      </div>
+      <dialog id="security" aria-labelledby="passwordTitle">
+        <form class="auth" id="changePassword" method="post">
+          <h2 id="passwordTitle">설정 비밀번호 변경</h2>
+          <p>새 비밀번호는 12~128자로 입력하세요. 변경하면 모든 기기에서 로그아웃됩니다.</p>
+          <div class="grid">
+            <label
+              >현재 비밀번호<span
+                ><input
+                  id="oldPassword"
+                  type="password"
+                  required
+                  maxlength="128"
+                  autocomplete="current-password" /></span
+            ></label>
+            <label
+              >새 비밀번호<span
+                ><input
+                  id="newPassword"
+                  type="password"
+                  required
+                  minlength="12"
+                  maxlength="128"
+                  autocomplete="new-password" /></span
+            ></label>
+            <label
+              >새 비밀번호 확인<span
+                ><input
+                  id="confirmPassword"
+                  type="password"
+                  required
+                  minlength="12"
+                  maxlength="128"
+                  autocomplete="new-password" /></span
+            ></label>
+          </div>
+          <div class="actions">
+            <button class="primary" type="submit">변경하고 로그아웃</button>
+            <button type="button" id="cancelPassword">취소</button>
+          </div>
+          <p id="passwordMessage" class="feedback" role="status"></p>
+        </form>
+      </dialog>
+      <fieldset class="panel" id="marketsPanel" aria-label="거래쌍과 AI 모델" hidden>
+        <div class="pair-tools">
+          <label for="activePair">거래쌍</label>
+          <select id="activePair"></select>
+          <button type="button" id="managePairs" aria-expanded="false" aria-controls="pairOptions">
+            거래쌍 관리
+          </button>
+        </div>
+        <div id="pairOptions" hidden>
+          <p>
+            학습할 거래쌍을 선택하세요. 모델과 데모 자금은 거래쌍마다 독립적입니다. 새 거래쌍은 관찰 모드에서
+            시작합니다.
+          </p>
+          <div id="pairChoices"></div>
+          <div class="pair-tools">
+            <button type="button" class="accent" id="savePairs">선택 적용</button>
+            <button type="button" id="cancelPairs">취소</button>
+          </div>
+          <p>
+            해제하면 학습과 데모 매매가 중지됩니다. 다시 선택하면 기존 계좌와 자동매매 설정을 복원합니다. 보유
+            중에는 해제할 수 없습니다.
+          </p>
+        </div>
+        <div class="model-row">
+          <div>
+            <h2>사용 중인 AI 모델</h2>
+            <p id="modelInfo"></p>
+          </div>
+          <div class="pair-tools">
+            <button type="button" class="accent" id="modelZip" disabled>ZIP 다운로드</button>
+            <button type="button" id="modelJson" disabled>JSON 저장</button>
+            <button type="button" id="loadModel">파일 불러오기</button>
+            <input type="file" id="modelFile" accept=".zip,.json" hidden />
+          </div>
+        </div>
+        <p>
+          ZIP에는 모델 파일과 다른 환경에서 사용하는 방법을 담은 PROMPT.md가 들어 있습니다. 같은 거래쌍과
+          비용·손절 조건의 ZIP 또는 JSON 파일만 불러올 수 있습니다. 최대 128KB입니다.
+        </p>
+        <p class="feedback" role="status" id="pairMessage"></p>
+      </fieldset>
+      <form id="profile" method="post" hidden autocomplete="off">
+        <fieldset class="panel" id="inputs">
+          <section id="demoAccount">
+            <div class="row">
+              <h2>
+                <svg viewBox="0 0 24 24">
+                  <path d="M4 6h15l1 1v12H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2l12-2v4M20 10h-6a2 2 0 0 0 0 4h6" />
+                </svg>
+                가상 계좌
+              </h2>
+              <label class="toggle"
+                >데모 자동매매<input type="checkbox" name="enabled" role="switch"
+              /></label>
+            </div>
+            <p id="autoNote"></p>
+            <div class="grid">
+              <label
+                >시작 자금<span
+                  ><input type="number" name="initial" min="5000" step="1" required />원</span
+                ></label
+              >
+              <label
+                >최대 매수 비중<span
+                  ><input type="number" name="weight_pct" min="0.01" max="100" step="any" required />%</span
+                ></label
+              >
+              <label
+                >손절 기준<span
+                  ><input type="number" name="stop_pct" min="0.01" max="1" step="any" required />%</span
+                ></label
+              >
+              <label
+                >재진입 대기<span
+                  ><input type="number" name="cooldown" min="0" max="86400" step="1" required />초</span
+                ></label
+              >
+            </div>
+            <p id="capitalNote"></p>
+          </section>
+          <section id="liveAccount" hidden>
+            <div class="row">
+              <h2>
+                <svg viewBox="0 0 24 24"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6ZM8 12l3 3 5-6" /></svg>
+                공통 거래소 계정
+              </h2>
+              <span class="badge" id="registered"></span>
+            </div>
+            <div class="venues" role="group" aria-label="거래소">
+              <label><input type="radio" name="exchange" value="upbit" />업비트</label>
+              <label><input type="radio" name="exchange" value="coinone" />코인원</label>
+            </div>
+            <div class="grid">
+              <label
+                ><b id="keyLabel">Access Key</b
+                ><span
+                  ><input
+                    type="password"
+                    name="access"
+                    autocomplete="new-password"
+                    minlength="8"
+                    maxlength="512"
+                    spellcheck="false" /></span
+              ></label>
+              <label
+                >Secret Key<span
+                  ><input
+                    type="password"
+                    name="secret"
+                    autocomplete="new-password"
+                    minlength="8"
+                    maxlength="512"
+                    spellcheck="false" /></span
+              ></label>
+            </div>
+            <p>키는 서버의 .env 파일에 저장합니다. 두 칸을 모두 비우면 기존 키를 유지합니다.</p>
+          </section>
+          <section class="risk">
+            <h2>
+              <svg viewBox="0 0 24 24">
+                <path d="M3 7h3m5 0h10M3 17h10m5 0h3" />
+                <circle cx="8.5" cy="7" r="2.5" />
+                <circle cx="15.5" cy="17" r="2.5" />
+              </svg>
+              주문과 손실 한도
+            </h2>
+            <div class="grid">
+              <label
+                >현금 예비금<span
+                  ><input type="number" name="reserve" min="0" step="1" required />원</span
+                ></label
+              >
+              <label
+                >일일 손실 한도<span
+                  ><input type="number" name="daily_loss" min="1" step="1" required />원</span
+                ></label
+              >
+              <label
+                >최소 주문 금액<span
+                  ><input type="number" name="min_order" min="5000" step="1" required />원</span
+                ></label
+              >
+              <label
+                >거래당 위험 한도<span
+                  ><input type="number" name="risk_pct" min="0.01" max="10" step="any" required />%</span
+                ></label
+              >
+              <label
+                >최소 예상 순수익률<span
+                  ><input type="number" name="edge_pct" min="0" max="5" step="any" required />%</span
+                ></label
+              >
+              <label
+                >편도 수수료율<span
+                  ><input type="number" name="fee_pct" min="0" max="1" step="any" required />%</span
+                ></label
+              >
+            </div>
+          </section>
+        </fieldset>
+        <aside class="panel">
+          <div class="row">
+            <h2 id="reviewTitle">데모 주문 미리보기</h2>
+            <span class="pair"></span>
+          </div>
+          <div id="demoReview">
+            <p>시작 자금 기준 최대 매수액</p>
+            <strong id="ceiling">—</strong>
+            <dl>
+              <div>
+                <dt>가용 자금</dt>
+                <dd id="available"></dd>
+              </div>
+              <div>
+                <dt>매수 비중 상한</dt>
+                <dd id="weight"></dd>
+              </div>
+              <div>
+                <dt>현재 데모 평가액</dt>
+                <dd id="equity"></dd>
+              </div>
+            </dl>
+            <p>
+              예비금을 뺀 시작 자금에 최대 비중을 곱한 값입니다. 실제 데모 주문액은 AI 판단과 손실 한도에 따라
+              줄어들 수 있습니다.
+            </p>
+          </div>
+          <div id="liveReview" hidden>
+            <p>현재 AI 서버</p>
+            <strong>실주문 꺼짐</strong>
+            <dl>
+              <div>
+                <dt>선택 거래소</dt>
+                <dd id="venue"></dd>
+              </div>
+              <div>
+                <dt>API 키</dt>
+                <dd id="keyStatus"></dd>
+              </div>
+              <div>
+                <dt>일일 손실 한도</dt>
+                <dd id="loss"></dd>
+              </div>
+            </dl>
+            <p>
+              이 설정은 기존 실거래 엔진을 별도로 시작할 때 사용합니다. 저장해도 AI 데모가 유지되며 실제
+              주문은 전송되지 않습니다.
+            </p>
+            <p>두 거래소는 주문 한도를 공유합니다. API 키와 수수료는 거래소별로 저장합니다.</p>
+          </div>
+          <div class="actions">
+            <button type="submit" id="save">데모 설정 저장</button>
+            <button type="button" id="revert">변경 취소</button>
+          </div>
+          <p id="message" role="status" aria-live="polite"></p>
+        </aside>
+      </form>
+    </main>
+  </body>
+</html>

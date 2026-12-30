@@ -32,6 +32,7 @@ button {
   touch-action: manipulation;
 }
 button:focus-visible,
+a:focus-visible,
 input:focus-visible {
   outline: 2px solid #a09dff;
   outline-offset: 2px;
@@ -41,6 +42,7 @@ button:hover {
   background: #222c43;
 }
 button svg,
+.settings-link svg,
 h2 svg {
   width: 20px;
   height: 20px;
@@ -145,6 +147,7 @@ h2,
   background: #102c2d;
 }
 .tools button,
+.settings-link,
 #motion {
   height: 34px;
   width: 34px;
@@ -154,8 +157,28 @@ h2,
   border-radius: 9px;
   color: #afbcda;
 }
+.settings-link {
+  display: flex;
+  width: auto;
+  gap: 7px;
+  padding: 0 11px;
+  background: #21213b;
+  border-color: #413e69;
+  color: #d1ceff;
+  white-space: nowrap;
+  font-size: 13px;
+  text-decoration: none;
+}
+.settings-link:hover {
+  background: #34335b;
+  color: white;
+}
 .tools button svg {
   width: 17px;
+}
+.settings-link svg {
+  width: 19px;
+  height: 19px;
 }
 .busy svg {
   animation: spin 1s linear infinite;
@@ -413,7 +436,7 @@ h2 svg {
   font-size: 22px;
 }
 #reason {
-  margin-top: 9px;
+  margin: 9px 0 12px;
   color: #b1bed2;
   min-height: 19px;
 }
@@ -565,12 +588,13 @@ input[type='checkbox'] {
   }
   .visual {
     grid-column: 1;
-    grid-row: 2/6;
+    grid-row: 2/7;
     height: 100%;
     margin: 0;
   }
   .judgment,
   #reason,
+  #position,
   .learn,
   .schedule {
     grid-column: 2;
@@ -609,8 +633,13 @@ input[type='checkbox'] {
     gap: 10px;
   }
   .tools button {
-    width: 30px;
-    height: 30px;
+    width: 36px;
+    height: 36px;
+  }
+  .settings-link {
+    height: 36px;
+    padding: 0 9px;
+    gap: 5px;
   }
   .status,
   .phase {
@@ -676,7 +705,7 @@ input[type='checkbox'] {
   .ohlc b {
     margin-left: 1px;
   }
-  .ohlc span:last-child {
+  .ohlc > span:last-child {
     width: 100%;
   }
   #marketChart {
@@ -740,6 +769,25 @@ input[type='checkbox'] {
   }
   #returnChart {
     height: 160px;
+  }
+}
+@media (max-width: 360px) {
+  .brand {
+    font-size: 18px;
+    gap: 3px;
+  }
+  .brand img {
+    width: 26px;
+  }
+  .tools {
+    gap: 6px;
+  }
+  .status {
+    padding-inline: 7px;
+    gap: 5px;
+  }
+  .settings-link {
+    padding-inline: 7px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -996,5 +1044,124 @@ input[type='checkbox'] {
   }
   #openLog {
     font-size: 10.5px;
+  }
+}
+
+/* Each tab owns its model, prices and virtual account. */
+#pairTabs {
+  position: relative;
+  display: flex;
+  grid-column: 1/-1;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding-bottom: 2px;
+}
+#pairTabs a {
+  flex: 0 0 auto;
+  font-size: 13px;
+  font-weight: 650;
+  border: 1px solid var(--line);
+  padding: 8px 15px;
+  border-radius: 10px;
+  color: #aebdd7;
+  text-decoration: none;
+  background: #101623;
+}
+#pairTabs a:hover {
+  color: var(--text);
+  border-color: #565d86;
+}
+#pairTabs a[aria-current] {
+  color: #e0deff;
+  background: #26264a;
+  border-color: #7772d5;
+}
+.coin[data-coin] {
+  font: bold 21px/1 var(--f);
+  color: #172138;
+  background: #b4d2ff;
+}
+.coin[data-coin='BTC'] {
+  background: #ffb64f;
+}
+.coin[data-coin='ETH'] {
+  background: #a7a3ff;
+}
+.quote {
+  flex-wrap: wrap;
+}
+#decision.waiting {
+  font-size: 18px;
+  line-height: 1.6;
+  word-break: keep-all;
+}
+.judgment > div + div {
+  flex-shrink: 0;
+}
+#position {
+  padding: 12px 14px;
+  border: 1px solid #29344d;
+  border-radius: 12px;
+  background: #0c1220;
+  font-size: 12px;
+  color: #aebbd3;
+}
+#position .row {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#position b,
+#position dd {
+  color: var(--text);
+  font-weight: 600;
+}
+#positionQuantity {
+  color: #c6c2ff;
+  font-weight: 650;
+}
+#positionValues {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 10px 0;
+}
+#positionValues div:nth-child(even) {
+  text-align: right;
+}
+#position dd {
+  font-size: 13px;
+  margin: 1px 0 0;
+  overflow-wrap: anywhere;
+}
+.profit-line {
+  border-top: 1px solid var(--line);
+  padding-top: 9px;
+}
+.profit-line b {
+  font-size: 14px;
+}
+.account-line {
+  font-size: 11px;
+  margin-top: 7px;
+}
+#position .account-line b {
+  display: block;
+  font-size: 12px;
+  margin-top: 2px;
+}
+.account-line span:last-child {
+  text-align: right;
+}
+@media (max-width: 420px) {
+  #pairTabs a {
+    padding: 7px 11px;
+    font-size: 12px;
+  }
+  #position {
+    padding: 11px;
+  }
+  #decision.waiting {
+    font-size: 16px;
   }
 }

@@ -139,7 +139,7 @@ class Account:
         return None
 
     def decide(self, now, price, prediction, model_at, change, limits):
-        """Only one actionable decision per closed bar. Percentages use liquid cash or held XRP."""
+        """One actionable decision per closed bar, as a fraction of cash or held coins."""
         def hold(reason):
             return Decision("hold", 0., reason, now, prediction, model_at), None
 

@@ -1,5 +1,32 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
+let currentMarket = new URLSearchParams(location.search).get('market'),
+  symbol;
+function pairTabs(d) {
+  if (symbol && currentMarket !== d.market) return location.replace('/dashboard');
+  currentMarket = d.market;
+  symbol = currentMarket.slice(4);
+  set('symbol', symbol);
+  set('volumeUnit', symbol);
+  document.title = symbol + ' / KRW · Orbit AI';
+  document.querySelector('.settings-link').href = '/settings?market=' + currentMarket;
+  if (symbol !== 'XRP') {
+    const icon = document.querySelector('.coin');
+    icon.textContent = { BTC: '₿', ETH: 'Ξ', SOL: '◎' }[symbol] || symbol[0];
+    icon.dataset.coin = symbol;
+  }
+  $('pairTabs').replaceChildren(
+    ...d.markets.map((market) => {
+      const tab = document.createElement('a');
+      tab.href = '/dashboard?market=' + market;
+      tab.textContent = market.slice(4) + ' / KRW';
+      if (market === currentMarket) tab.setAttribute('aria-current', 'page');
+      return tab;
+    }),
+  );
+  const selected = $('pairTabs').querySelector('[aria-current]');
+  if (selected) $('pairTabs').scrollLeft = selected.offsetLeft - $('pairTabs').offsetLeft;
+}
 const number = (x, d = 0) =>
   Number.isFinite(x)
     ? x.toLocaleString('ko-KR', { minimumFractionDigits: d, maximumFractionDigits: d })
@@ -127,7 +154,7 @@ function axisX(rows, x, w, h, format) {
 }
 function ohlc(bar) {
   document.querySelectorAll('#ohlc b').forEach((el, i) => {
-    el.textContent = bar ? number(bar[i + 1]) : '—';
+    el.textContent = bar ? number(bar[i + 1], i === 4 && bar[5] < 100 ? 3 : 0) : '—';
     if (i !== 4) color(el, bar ? bar[4] - bar[1] : 0);
   });
 }
@@ -310,7 +337,8 @@ function markDetails(point) {
 function market() {
   if (!bars.length) return;
   const box = $('marketChart'),
-    right = box.clientWidth - 54,
+    gutter = Math.max(54, 16 + 7 * number(bars.at(-1)[4]).length),
+    right = box.clientWidth - gutter,
     future = forecasts?.pending ? Math.min(140, Math.max(80, right * 0.2)) : 0,
     w = right - future,
     h = box.clientHeight;
@@ -372,8 +400,8 @@ function market() {
   const tag = current[4] > current[1] ? '#dd4965' : current[4] < current[1] ? '#357fea' : '#5a6c8b';
   svg +=
     line(0, endY, right + 3, endY, tag, '4 4') +
-    rect(right + 3, endY - 10, 50, 20, tag, 4) +
-    label(right + 28, endY + 4, number(current[4]), 'middle', true);
+    rect(right + 3, endY - 10, gutter - 4, 20, tag, 4) +
+    label(right + gutter / 2 + 1, endY + 4, number(current[4]), 'middle', true);
   svg += forecastLayer(marks, w, right, h, x(n - 1), endY, base, y);
   paint('marketChart', svg, {
     w: right,
@@ -386,10 +414,15 @@ function market() {
   });
   ohlc(current);
 }
+function benchmarkLabel() {
+  const weight = data?.report?.limits?.max_weight;
+  return Number.isFinite(weight) ? symbol + ' ' + +(weight * 100).toFixed(4) + '%' : symbol;
+}
 function returns() {
   const v = series === 'demo' ? data?.demo : data?.report?.validation;
   const demo = series === 'demo';
   $('compare').hidden = demo;
+  set('benchmarkLabel', benchmarkLabel() + ' 보유 비교');
   set('net', percent(v?.net, 4));
   color($('net'), v?.net);
   set('closed', v ? number(v.closed) + '건' : '—');
@@ -405,7 +438,11 @@ function returns() {
   if (n < 2 || (demo && !v.fills.length))
     return empty(
       'returnChart',
-      demo ? '첫 데모 체결을 기다리고 있습니다.' : '검증할 시세를 수집하고 있습니다.',
+      demo
+        ? '첫 데모 체결을 기다리고 있습니다.'
+        : data?.imported
+          ? '불러온 모델에는 과거 검증 기록이 없습니다.'
+          : '검증할 시세를 수집하고 있습니다.',
     );
   const box = $('returnChart'),
     w = box.clientWidth - 72,
@@ -507,7 +544,7 @@ for (const id of ['marketChart', 'returnChart']) {
       text +=
         '\nAI  ' +
         percent(r[1], 4) +
-        (p.compare ? '\nXRP 10%  ' + percent(r[2], 4) : '') +
+        (p.compare ? '\n' + benchmarkLabel() + '  ' + percent(r[2], 4) : '') +
         (p.marks.has(i) ? '\n' + p.marks.get(i).join('\n') : '');
     tip.textContent = text;
     tip.hidden = false;
@@ -545,9 +582,36 @@ const messages = {
   time: '보유 시간 1시간이 지나 전량 청산했습니다.',
   stop: '손절 기준에 도달해 전량 청산했습니다.',
 };
+function position(d) {
+  const a = d.demo,
+    open = a.quantity > 0;
+  const won = (v, signed = false) => {
+    if (!Number.isFinite(v)) return '—';
+    const amount = Math.abs(v) < 0.005 ? 0 : v;
+    return (signed && amount > 0 ? '+' : '') + number(amount, amount && Math.abs(amount) < 1 ? 2 : 0) + '원';
+  };
+  $('position').hidden = false;
+  $('positionValues').hidden = $('unrealizedLine').hidden = !open;
+  set('positionStatus', '데모 계좌 · ' + (open ? '보유 중' : '미보유'));
+  set('positionQuantity', a.quantity.toLocaleString('ko-KR', { maximumFractionDigits: 8 }) + ' ' + symbol);
+  set('cash', won(a.cash));
+  set('realized', won(a.realized, true));
+  color($('realized'), Math.round(a.realized * 100));
+  if (open) {
+    set('averagePrice', number(a.average, 2) + '원');
+    set('markPrice', won(d.price));
+    set('positionCost', won(a.cost));
+    set('marketValue', d.price ? won(a.market_value) : '—');
+    set('unrealized', d.price ? won(a.unrealized, true) + ' (' + percent(a.unrealized_rate) + ')' : '—');
+    color($('unrealized'), d.price ? a.unrealized : 0);
+    $('unrealizedLine').title = '예상 매도 비용을 뺀 금액에서 매수 수수료를 포함한 매입금액을 차감합니다.';
+  }
+}
 function update(d) {
   const old = data;
+  if (!old || old.markets.join() !== d.markets.join()) pairTabs(d);
   data = d;
+  position(d);
   offset = d.now * 1000 - Date.now();
   set('clock', stamp(d.now, 'clock'));
   $('connect').classList.toggle('ok', d.online);
@@ -567,7 +631,7 @@ function update(d) {
       : null;
   set(
     'phase',
-    training ||
+    (d.seeding ? '1분봉 수집 중' : training) ||
       (d.training_error === 'error'
         ? '재학습 오류'
         : d.cleanup_error
@@ -576,9 +640,11 @@ function update(d) {
             ? '표본 수집 중'
             : !d.online
               ? '시세 대기'
-              : d.signals.length
-                ? '시세 분석 중'
-                : '데이터 수집 중'),
+              : d.imported
+                ? '불러온 모델'
+                : d.signals.length
+                  ? '시세 분석 중'
+                  : '데이터 수집 중'),
   );
   $('progress').hidden = !fit;
   if (fit) {
@@ -586,10 +652,18 @@ function update(d) {
     $('progress').value = fit[0];
   }
   const holding = action.side === 'hold';
+  const status = !d.online
+    ? '시세 대기'
+    : d.demo.quantity > 0
+      ? '홀드'
+      : d.enabled
+        ? '매수 시점 판단 중'
+        : '관찰 중';
   set(
     'decision',
-    holding ? '홀드' : (action.side === 'buy' ? '매수 ' : '매도 ') + number(action.percent, 2) + '%',
+    holding ? status : (action.side === 'buy' ? '매수 ' : '매도 ') + number(action.percent, 2) + '%',
   );
+  $('decision').classList.toggle('waiting', holding && status === '매수 시점 판단 중');
   $('decision').title = '최근 판단 ' + stamp(action.ts, 'full') + ' KST';
   color($('decision'), holding ? 0 : action.side === 'buy' ? 1 : -1);
   set('forecast', percent(action.prediction, 3));
@@ -598,30 +672,44 @@ function update(d) {
     action.reason === 'model'
       ? action.side === 'buy'
         ? '가용 현금 기준 데모 매수'
-        : '보유 XRP 수량 기준 데모 매도'
+        : '보유 ' + symbol + ' 수량 기준 데모 매도'
       : action.reason === 'edge'
         ? '예상 순수익률이 매수 기준 ' + percent(d.edge) + ' 이하입니다.'
         : messages[action.reason];
-  set('reason', d.online ? reason : '시세 지연 · 마지막 판단 ' + stamp(action.ts, 'full') + ' KST');
+  set(
+    'reason',
+    !d.online
+      ? '시세 지연 · 마지막 판단 ' + stamp(action.ts, 'full') + ' KST'
+      : d.seeding
+        ? '첫 학습에 사용할 지난 7일간의 1분봉을 모으고 있습니다.'
+        : action.reason === 'stale'
+          ? '모델 학습 기준 시각이 2시간을 지나 새 모델을 기다립니다.'
+          : !d.enabled && !d.demo.open
+            ? '매매는 꺼져 있습니다. 학습과 예측은 계속합니다.'
+            : reason,
+  );
   set('trained', stamp(d.created, 'full'));
   set('next', stamp(d.next_fit));
   set('ticks', number(report?.ticks));
   set('samples', number(report?.samples));
   set('feedback', number(report?.feedback));
-  $('samples').title = report
-    ? '시간순 검증 ' + report.folds + '회 · 평균 절대 오차 ' + number(report.mae * 100, 3) + '%p'
-    : '';
+  $('samples').title = report?.imported
+    ? '외부에서 불러온 모델입니다.'
+    : report
+      ? '시간순 검증 ' + report.folds + '회 · 평균 절대 오차 ' + number(report.mae * 100, 3) + '%p'
+      : '';
   window.updateNetwork(d);
-  if (
-    !old ||
-    old.cutoff !== d.cutoff ||
-    (priceSource === 'live' && old.forecast_revision !== d.forecast_revision)
-  )
+  const modelChanged =
+    !old || old.cutoff !== d.cutoff || old.imported !== d.imported || old.created !== d.created;
+  if (modelChanged || (priceSource === 'live' && old.forecast_revision !== d.forecast_revision))
     loadForecasts();
-  if (!old || old.cutoff !== d.cutoff || (series === 'demo' && old.at !== d.at)) returns();
+  if (modelChanged || (series === 'demo' && old.at !== d.at)) returns();
 }
 async function fetchJson(url) {
-  const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(8500) });
+  const endpoint = new URL(url, location.origin);
+  if (currentMarket) endpoint.searchParams.set('market', currentMarket);
+  const res = await fetch(endpoint, { cache: 'no-store', signal: AbortSignal.timeout(8500) });
+  if (res.status === 409 && currentMarket) location.replace('/dashboard');
   if (!res.ok) throw Error('HTTP ' + res.status);
   return res.json();
 }
@@ -631,6 +719,7 @@ async function loadState() {
   getting = true;
   try {
     update(await fetchJson('/api/state'));
+    if (!requestId) loadBars(true);
   } catch {
     $('connect').classList.remove('ok');
     set('mode', '서버 연결 지연');
@@ -642,6 +731,7 @@ async function loadState() {
   }
 }
 async function loadBars(force = false) {
+  if (!symbol) return;
   const id = ++requestId;
   if (force) {
     bars = [];
@@ -728,4 +818,3 @@ setInterval(() => {
   }
 }, 20000);
 loadState();
-loadBars(true);

@@ -255,9 +255,13 @@ def test_delayed_public_quote_rejected():
             ticker(client, clock=lambda: BASE+45)
 
 
-def test_dashboard_is_read_only_and_does_not_expose_private_settings(cfg):
+def test_dashboard_only_allows_settings_edits_and_never_exposes_private_settings(cfg):
     app = create_ai_app(replace(cfg, telegram_bot_token="never-visible"))
-    assert all('POST' not in getattr(r, "methods", ()) for r in app.routes)
+    writes = {(r.path, m) for r in app.routes for m in getattr(r, "methods", ())
+              if m not in {"GET", "HEAD"}}
+    assert writes == {("/settings/demo", "PUT"), ("/settings/live", "PUT"), ("/settings/login", "POST"),
+                      ("/settings/logout", "POST"), ("/settings/password", "PUT"),
+                      ("/settings/markets", "PUT"), ("/settings/model", "PUT")}
     assert "never-visible" not in json.dumps(app.state.engine.state())
     assert {"/", "/dashboard", "/api/candles", "/api/state"}.issubset({r.path for r in app.routes})
     app.state.candles.close()
@@ -317,3 +321,104 @@ def test_restart_trains_latest_closed_bar_and_respects_activation_delay(cfg, mon
         assert engine.state()["ready_at"] == latest + STEP
         engine.on_tick(db, latest + STEP + 1, 1000, 100, .001)
         assert engine.cutoff == latest and engine.pending is None
+
+
+def test_position_metrics_split_realized_and_open_pnl(cfg):
+    engine = Engine(cfg)
+    limits = engine.limits
+    a = engine.account
+    engine.price = 1000
+    engine.publish()
+    assert engine.state()["demo"]["quantity"] == 0
+    assert engine.state()["demo"]["average"] is None
+    _, buy = a.decide(BASE, 1000, .05, BASE-STEP, 0., limits)
+    engine.publish()
+    d = engine.state()["demo"]
+    assert d["average"] == pytest.approx(buy[2])
+    assert d["cost"] == pytest.approx(buy[2]*buy[3]+buy[4])
+    assert d["market_value"] == 1000 * buy[3] and d["unrealized"] < 0
+    assert d["unrealized_rate"] == pytest.approx(limits.factor-1)
+    assert d["realized"] == pytest.approx(0)
+    engine.price = 1020
+    _, sell = a._sell(BASE+300, 1020, .5, "model", -.01, BASE, limits)
+    engine.publish()
+    partial = engine.state()["demo"]
+    assert partial["quantity"] == pytest.approx(buy[3]-sell[3])
+    assert partial["average"] == pytest.approx(d["average"])
+    assert partial["realized"] == pytest.approx(sell[7])
+    assert partial["unrealized"] == pytest.approx(partial["liquidation"]-partial["cost"])
+    assert partial["unrealized"] + partial["realized"] == pytest.approx(partial["equity"] - a.initial)
+    _, last = a._sell(BASE+600, 1010, 1., "model", -.02, BASE, limits)
+    engine.publish()
+    closed = engine.state()["demo"]
+    assert not closed["open"] and closed["unrealized"] == 0 and closed["unrealized_rate"] is None
+    assert closed["realized"] == pytest.approx(sell[7] + last[7])
+
+
+def test_seed_minutes_are_separate_from_live_scoring(cfg, monkeypatch):
+    from threading import Event
+    from app.ai.market import seed_history
+    from app.ai.data import observations
+    from app.ai.forecasts import issue, settle
+    monkeypatch.setattr("app.ai.market.candle_slot", lambda: None)
+    requests = []
+
+    def fake(request):
+        assert request.url.params["market"] == "KRW-ETH"
+        requests.append(request.url.params["to"])
+        if len(requests) > 1:
+            return httpx.Response(200, json=[])
+        return httpx.Response(200, json=[dict(market="KRW-ETH",
+            candle_date_time_utc=datetime.fromtimestamp(BASE-sec, UTC).strftime("%Y-%m-%dT%H:%M:%S"),
+            trade_price=2_000_000, candle_acc_trade_price=2000) for sec in (60, 120)])
+
+    with closing(connect(cfg.storage_dir)) as db, httpx.Client(
+            transport=httpx.MockTransport(fake), base_url="https://test") as client:
+        db.execute("INSERT INTO ticks VALUES(?,?,?)", (BASE+30, 2100000, 0))
+        seed_history(db, client, "KRW-ETH", BASE+3600, Event())
+        assert len(requests) == 2
+        assert list(observations(db, BASE-60, BASE+60)[:, 0]) == [BASE-60, BASE, BASE+30]
+        assert issue(db, BASE-HORIZON, 2_000_000, .01, BASE-HORIZON-STEP, .99)
+        settle(db, BASE+30)
+        assert db.execute("SELECT actual FROM price_forecasts").fetchone() == (None,)
+
+
+def test_pair_runtime_rollback_does_not_start_orders_or_stop_existing_pairs(cfg, monkeypatch):
+    from app.ai.markets import Markets, Selection
+    started = []
+
+    def offline(engine):
+        with engine.config_lock:
+            if not engine.stop.is_set():
+                started.append(engine.market)
+        engine.stop.wait(5)
+
+    def failed_write(_):
+        raise OSError("write failed")
+
+    monkeypatch.setattr(Engine, "run", offline)
+    registry = Markets(cfg)
+    registry.start()
+    original = registry.listing()
+    assert original["markets"] == ["KRW-XRP", "KRW-BTC", "KRW-ETH"]
+    try:
+        first = registry.get("KRW-XRP")
+        change = Selection(markets=["KRW-BTC", "KRW-SOL"])
+        with monkeypatch.context() as patch:
+            patch.setattr(registry, "_save", failed_write)
+            with pytest.raises(OSError):
+                registry.configure(change, original["revision"])
+        assert "KRW-SOL" not in started and registry.listing() == original
+        assert not first.engine.stop.is_set()
+        registry.configure(change, original["revision"])
+        assert first.engine.stop.is_set() and not first.engine.thread.is_alive()
+        assert not registry.get("KRW-SOL").engine.settings.auto_trading_enabled
+        assert registry.get().engine.market == "KRW-BTC"
+    finally:
+        registry.close()
+    restored = Markets(cfg)
+    try:
+        restored.start()
+        assert restored.listing()["markets"] == change.markets
+    finally:
+        restored.close()

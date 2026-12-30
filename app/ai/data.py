@@ -17,6 +17,13 @@ STEP = 300
 HORIZON = 3600
 LOOKBACK = 48
 MARKET = "KRW-XRP"
+MARKETS = ("KRW-XRP", "KRW-BTC", "KRW-ETH", "KRW-SOL", "KRW-BCH", "KRW-ETC", "KRW-LINK", "KRW-AVAX")
+
+
+def market_root(storage: Path, market: str) -> Path:
+    if market not in MARKETS:
+        raise ValueError("Unsupported KRW market")
+    return storage / ("ai-" + market[4:].lower())
 
 
 def connect(root: Path) -> sqlite3.Connection:
@@ -28,6 +35,12 @@ def connect(root: Path) -> sqlite3.Connection:
           ts REAL PRIMARY KEY, price REAL NOT NULL, turnover REAL NOT NULL
         ) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS imported(path TEXT PRIMARY KEY, size INTEGER, modified INTEGER);
+        CREATE TABLE IF NOT EXISTS minute_history(
+          ts INTEGER PRIMARY KEY, price REAL NOT NULL, turnover REAL NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS imported_model(
+          id INTEGER PRIMARY KEY CHECK(id=1), applied REAL NOT NULL, payload BLOB NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS models(
           cutoff INTEGER PRIMARY KEY, created REAL, report TEXT NOT NULL, weights TEXT NOT NULL
         );
@@ -41,6 +54,9 @@ def connect(root: Path) -> sqlite3.Connection:
         );
         CREATE INDEX IF NOT EXISTS forecast_due ON price_forecasts(due) WHERE settled=0;
         CREATE TABLE IF NOT EXISTS portfolio(id INTEGER PRIMARY KEY CHECK(id=1), state TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS demo_settings(
+          id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL, config TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS trades(
           ts REAL PRIMARY KEY, side TEXT, price REAL, qty REAL, fee REAL, reason TEXT,
           equity REAL, pnl REAL, cutoff INTEGER, prediction REAL
@@ -97,7 +113,10 @@ def import_week(db, logs: Path, now: float) -> dict:
 
 
 def observations(db, start: float, end: float) -> np.ndarray:
-    cursor = db.execute("SELECT ts,price,turnover FROM ticks WHERE ts>=? AND ts<? ORDER BY ts", (start, end))
+    # Historical closes inform training/features. Only live quotes can settle an issued prediction.
+    cursor = db.execute("""SELECT ts,price,turnover FROM ticks WHERE ts>=? AND ts<?
+                           UNION ALL SELECT ts,price,turnover FROM minute_history
+                           WHERE ts>=? AND ts<? ORDER BY ts""", (start, end, start, end))
     return np.asarray(cursor.fetchall(), dtype=np.float64).reshape(-1, 3)
 
 

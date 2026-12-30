@@ -14,10 +14,13 @@ import time
 
 import httpx
 
-from app.ai.data import DAY, LOOKBACK, MARKET, STEP, connect, import_week, observations, windows
+from app.ai.data import DAY, LOOKBACK, MARKET, STEP, WEEK, connect, import_week, market_root, observations, windows
 from app.ai.forecasts import issue, settle
+from app.ai.market import seed_history
 from app.ai.model import REFIT, VERSION, Network, train
+from app.ai.portable import dump_model, load_model
 from app.ai.policy import Account, Decision, Limits
+from app.ai.preferences import Conflict, DemoSettings, demo_config
 from app.ai.retention import maintain
 
 LOG = logging.getLogger(__name__)
@@ -30,14 +33,14 @@ def scheduled_cutoff(now, *, startup=False):
     return int((now + STEP) // REFIT) * REFIT - STEP
 
 
-def ticker(client, clock=time.time):
-    response = client.get("/v1/ticker", params={"markets": MARKET})
+def ticker(client, clock=time.time, *, market=MARKET):
+    response = client.get("/v1/ticker", params={"markets": market})
     response.raise_for_status()
     row = response.json()[0]
     now = clock()
     price, total, change, stamp = (float(row[k]) for k in (
         "trade_price", "acc_trade_price", "signed_change_rate", "timestamp"))
-    if (row["market"] != MARKET or not all(map(math.isfinite, (price, total, change, stamp)))
+    if (row["market"] != market or not all(map(math.isfinite, (price, total, change, stamp)))
             or price <= 0 or total < 0 or not -5 <= now - stamp / 1000 <= 30):
         raise ValueError("Invalid or delayed public ticker")
     return now, price, total, change
@@ -63,11 +66,20 @@ def forecast(db, model, boundary):
 
 class Engine:
     def __init__(self, settings):
-        if settings.trading_mode != "demo" or settings.trade_market != MARKET or settings.auto_promote_to_live:
-            raise ValueError("AI trader is restricted to KRW-XRP demo mode without live promotion")
+        if (settings.trading_mode != "demo" or settings.trade_market != "KRW-" + settings.trade_coin
+                or settings.auto_promote_to_live):
+            raise ValueError("AI trader requires a matching KRW demo pair without live promotion")
+        self.market = settings.trade_market
         self.settings = settings
+        self.allow_demo = settings.auto_trading_enabled
         self.limits = Limits.from_settings(settings)
-        self.root = settings.storage_dir / "ai-xrp"
+        self.config_lock = threading.RLock()
+        self.revision = 0
+        self.refit_requested = False
+        self.root = market_root(settings.storage_dir, self.market)
+        self.generation = 0
+        self.imported_at = 0
+        self.seeding = False
         self.stop = threading.Event()
         self.thread = None
         self.alerts = None
@@ -88,6 +100,11 @@ class Engine:
         self.marks = []
 
     def restore(self, db):
+        self.revision, self.limits, enabled = demo_config(db, self.settings)
+        if self.market != MARKET and not self.revision:
+            enabled = False
+        self.settings = replace(self.settings, auto_trading_enabled=enabled)
+        self.account = Account(self.limits.initial, self.limits.initial)
         state = {}
         row = db.execute("SELECT state FROM portfolio WHERE id=1").fetchone()
         if row:
@@ -117,7 +134,106 @@ class Engine:
                 self.model = Network.loads(model)
                 self.report, self.cutoff, self.created = report, cutoff, created
                 break
+        selected = db.execute("SELECT applied,payload FROM imported_model WHERE id=1").fetchone()
+        if selected:
+            try:
+                self.model, self.report, self.created = load_model(selected[1], self.market, self.limits)
+            except ValueError:
+                # A software upgrade or new cost settings can invalidate a previous import.
+                LOG.warning("Ignoring incompatible imported model for %s", self.market)
+            else:
+                self.cutoff, self.imported_at, self.pending = self.report["cutoff"], selected[0], None
+                if self.decision.ts < self.imported_at:
+                    self.decision = Decision("hold", 0., "wait", self.imported_at, None, self.cutoff)
         self.publish()
+
+    def model_info(self):
+        with self.config_lock:
+            return dict(available=self.model is not None, cutoff=self.cutoff, created=self.created,
+                        imported=bool(self.imported_at), seeding=self.seeding, training=bool(self.progress),
+                        stale=bool(self.model and time.time() - self.cutoff > 2 * REFIT),
+                        ready_at=self.pending[1]["cutoff"] + STEP if self.pending else None)
+
+    def export_model(self):
+        with self.config_lock:
+            return dump_model(self.model, self.market, self.limits, self.cutoff, self.created)
+
+    def import_model(self, data):
+        with self.config_lock:
+            if self.account.qty:
+                raise Conflict("보유 중에는 모델을 교체할 수 없습니다.")
+            model, report, created = load_model(data, self.market, self.limits)
+            now = time.time()
+            # Only persist validated model data. Ignore any file metadata or attached markdown.
+            payload = dump_model(model, self.market, self.limits, report["cutoff"], created)
+            with closing(connect(self.root)) as db, db:
+                db.execute("INSERT OR REPLACE INTO imported_model VALUES(1,?,?)", (now, payload))
+            self.generation += 1
+            self.model, self.report, self.created = model, report, created
+            self.cutoff, self.imported_at, self.pending = report["cutoff"], now, None
+            self.training_error = None
+            self.refit_requested = False
+            self.activations = []
+            self.decision = Decision("hold", 0., "wait", now, None, self.cutoff)
+            self.publish()
+            return self.model_info()
+
+    def demo_settings(self):
+        with self.config_lock:
+            account = self.account
+            locked = bool(account.qty or account.closed or self.marks or account.cash != account.initial)
+            profile = DemoSettings.display(self.limits, self.settings.auto_trading_enabled)
+            return dict(revision=str(self.revision), capital_locked=locked, position_open=bool(account.qty),
+                        server_enabled=self.allow_demo,
+                        equity=account.equity(self.price or account.entry, self.limits), **profile)
+
+    def configure_demo(self, profile: DemoSettings, revision: str):
+        # Serialize settings and ticks. A fill cannot race a change to the initial balance.
+        with self.config_lock, closing(connect(self.root)) as db:
+            if revision != str(self.revision):
+                raise Conflict("데모 설정이 변경되었습니다. 새로고침 후 다시 시도하세요.")
+            if profile.enabled and not self.allow_demo:
+                raise Conflict("서버의 AUTO_TRADING_ENABLED 설정이 꺼져 있습니다.")
+            limits = profile.limits(self.limits)
+            capital_changed = limits.initial != self.account.initial
+            if capital_changed and (self.demo_settings()["capital_locked"] or
+                                    db.execute("SELECT 1 FROM trades LIMIT 1").fetchone()):
+                raise Conflict("체결 기록이 있는 계좌의 시작 자금은 변경할 수 없습니다.")
+            if self.account.qty and (limits.stop, limits.fee) != (self.limits.stop, self.limits.fee):
+                raise Conflict("보유 중에는 손절 기준과 수수료를 변경할 수 없습니다.")
+            changed = limits != self.limits
+            account = self.account
+            if capital_changed:
+                account = replace(account, initial=limits.initial, cash=limits.initial, peak=limits.initial)
+            decision = self.decision
+            if changed or profile.enabled != self.settings.auto_trading_enabled:
+                reason = "paused" if not profile.enabled else "history" if changed else "wait"
+                decision = Decision("hold", 0., reason, time.time(), None, 0 if changed else self.cutoff)
+            with db:
+                db.execute("INSERT OR REPLACE INTO demo_settings VALUES(1,?,?)",
+                           (self.revision + 1, profile.model_dump_json()))
+                if changed:
+                    db.execute("DELETE FROM imported_model")
+                if capital_changed:
+                    # There have been no fills. The entire flat curve must still show 0%.
+                    db.execute("UPDATE equity SET value=?", (limits.initial,))
+                row = db.execute("SELECT state FROM portfolio WHERE id=1").fetchone()
+                if row:
+                    state = json.loads(row[0])
+                    state.update(account=asdict(account), decision=asdict(decision))
+                    db.execute("UPDATE portfolio SET state=? WHERE id=1", (json.dumps(state, allow_nan=False),))
+            self.account, self.decision, self.limits = account, decision, limits
+            self.settings = replace(self.settings, auto_trading_enabled=profile.enabled)
+            self.revision += 1
+            if changed:
+                self.imported_at = 0
+                self.generation += 1
+                self.model = self.report = self.pending = None
+                self.cutoff = self.created = 0
+                self.activations = []
+                self.refit_requested = True
+            self.publish()
+            return self.demo_settings()
 
     def start(self):
         self.root.mkdir(exist_ok=True, parents=True)
@@ -125,9 +241,10 @@ class Engine:
         try:
             fcntl.flock(self.lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
             with closing(connect(self.root)) as db:
-                import_week(db, self.settings.learning_log_dir, time.time())
+                if self.market == MARKET:
+                    import_week(db, self.settings.learning_log_dir, time.time())
                 self.restore(db)
-            self.thread = threading.Thread(target=self.run, name="xrp-demo", daemon=True)
+            self.thread = threading.Thread(target=self.run, name=self.market + "-demo", daemon=True)
             self.thread.start()
         except Exception:
             self.lock.close()
@@ -139,11 +256,22 @@ class Engine:
             self.thread.join()
             self.lock.close()
 
-    def refit(self, cutoff):
+    def refit(self, cutoff, limits):
         def update(done, total):
             self.progress = [done, total]
         with closing(connect(self.root)) as db:
-            model, report = train(db, cutoff, self.limits, progress=update)
+            if not db.execute("SELECT 1 FROM models WHERE cutoff>=? LIMIT 1", (cutoff-WEEK,)).fetchone():
+                self.seeding = True
+                try:
+                    with httpx.Client(base_url=self.settings.upbit_base_url, timeout=5) as client:
+                        seed_history(db, client, self.market, int(time.time()), self.stop)
+                except (httpx.HTTPError, ValueError, KeyError, TypeError):
+                    LOG.warning("Incomplete minute history for %s", self.market)
+                finally:
+                    self.seeding = False
+                if self.stop.is_set():
+                    raise ValueError("Market removed")
+            model, report = train(db, cutoff, limits, progress=update)
             try:
                 maintain(db)
                 self.cleanup_error = False
@@ -159,26 +287,34 @@ class Engine:
             startup = True
             while not self.stop.is_set():
                 start = time.time()
-                if future is not None and future.done():
-                    try:
-                        self.pending = future.result()
-                        self.training_error = None
-                    except ValueError:
-                        self.training_error = "history"
-                        retry = start + STEP
-                    except Exception:
-                        LOG.exception("Training failed, keeping previous model")
-                        self.training_error = "error"
-                        retry = start + STEP
-                    future = self.progress = None
-                scheduled = scheduled_cutoff(start, startup=startup or bool(retry and start >= retry))
-                startup = False
-                if not future and not self.pending and start >= retry and self.cutoff < scheduled:
-                    retry = 0
-                    self.progress = [0, 0]
-                    future = pool.submit(self.refit, scheduled)
+                with self.config_lock:
+                    if future is not None and future.done():
+                        try:
+                            result = future.result()
+                            # A settings edit during fitting invalidates the in-flight result.
+                            if not self.refit_requested and generation == self.generation:
+                                self.pending = result
+                            self.training_error = None
+                        except ValueError:
+                            self.training_error = "history"
+                            retry = start + STEP
+                        except Exception:
+                            LOG.exception("Training failed, keeping previous model")
+                            self.training_error = "error"
+                            retry = start + STEP
+                        future = self.progress = None
+                    if self.refit_requested and not future:
+                        self.refit_requested, startup, retry = False, True, 0
+                    scheduled = scheduled_cutoff(start, startup=startup or bool(retry and start >= retry))
+                    startup = False
+                    if (not future and not self.pending and start >= retry
+                            and max(self.cutoff, self.imported_at) < scheduled):
+                        retry = 0
+                        self.progress = [0, 0]
+                        generation = self.generation
+                        future = pool.submit(self.refit, scheduled, self.limits)
                 try:
-                    self.on_tick(db, *ticker(client))
+                    self.on_tick(db, *ticker(client, market=self.market))
                     self.feed_error = False
                 except Exception:
                     if not self.feed_error:
@@ -188,10 +324,19 @@ class Engine:
 
     def on_tick(self, db, now, price, total, change):
         """Persist a quote, its decision, account and fill together or none of them."""
+        with self.config_lock:
+            if not self.stop.is_set():
+                self._on_tick(db, now, price, total, change)
+
+    def _on_tick(self, db, now, price, total, change):
         if (not all(map(math.isfinite, (now, price, total, change))) or price <= 0 or total < 0
                 or (self.previous is not None and now <= self.previous)):
             raise ValueError("Invalid quote")
         if self.pending and now >= self.pending[1]["cutoff"] + STEP:
+            if self.imported_at:
+                with db:
+                    db.execute("DELETE FROM imported_model")
+                self.imported_at = 0
             self.model, self.report, self.created = self.pending
             self.cutoff = self.report["cutoff"]
             self.pending = None
@@ -256,18 +401,27 @@ class Engine:
 
     def publish(self):
         account = self.account
-        value = account.equity(self.price or account.entry, self.limits)
+        price = self.price or account.entry
+        value = account.equity(price, self.limits)
+        proceeds = account.qty * price * (1 - self.limits.drag) * (1 - self.limits.fee)
+        unrealized = proceeds - account.cost
         net = value / account.initial - 1
         curve = self.curve
         if self.at and curve and self.at > curve[-1][0] + 1:
             curve = [*curve, [self.at, net]]
         self.snapshot = dict(
-            market=MARKET, mode="demo", enabled=self.settings.auto_trading_enabled, price=self.price,
+            market=self.market, mode="demo", enabled=self.settings.auto_trading_enabled, price=self.price,
+            imported=bool(self.imported_at),
             forecast_revision=self.forecast_revision,
             at=self.at, change=self.change, decision=asdict(self.decision), signals=self.activations,
             cutoff=self.cutoff, created=self.created, report=self.report, edge=self.limits.edge,
             demo=dict(net=net, drawdown=account.drawdown, wins=account.wins, closed=account.closed,
                       open=bool(account.qty), quantity=account.qty, equity=value,
+                      cash=account.cash, cost=account.cost, entered=account.entered or None,
+                      average=account.cost / account.qty / (1 + self.limits.fee) if account.qty else None,
+                      market_value=account.qty * price, liquidation=proceeds,
+                      unrealized=unrealized, unrealized_rate=unrealized/account.cost if account.cost else None,
+                      realized=account.cash + account.cost - account.initial,
                       curve=curve, fills=self.marks))
 
     def state(self):
@@ -277,5 +431,5 @@ class Engine:
         return dict(**data, now=now, online=bool(data.get("at") and now - data["at"] <= 20
                                                 and not self.feed_error),
                     ready_at=pending[1]["cutoff"] + STEP if pending else None,
-                    progress=self.progress, training_error=self.training_error,
+                    progress=self.progress, seeding=self.seeding, training_error=self.training_error,
                     cleanup_error=self.cleanup_error, next_fit=scheduled_cutoff(now) + REFIT)

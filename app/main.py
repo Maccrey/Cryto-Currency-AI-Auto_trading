@@ -636,7 +636,7 @@ def create_app(
             auto_update_min_learning_completion_rate=settings.auto_rule_update_min_learning_completion_rate,
             auto_update_win_rate_skip_threshold=settings.auto_rule_update_win_rate_skip_threshold,
             trading_fee_rate=settings.trading_fee_rate,
-            min_net_edge_pct=trading_profile.min_net_edge_pct,
+            min_net_edge_pct=float(settings.profile_min_net_edge_pct),
             spread_bps=trading_profile.spread_bps,
             slippage_bps=trading_profile.slippage_bps,
         ),

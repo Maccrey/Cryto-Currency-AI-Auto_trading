@@ -499,6 +499,13 @@ def load_settings(*, env_file: Path | None = None) -> AppSettings:
         "env_file_path": env_file or Path(os.getenv("ENV_FILE_PATH", ".env")),
     }
 
+    # The AI settings page can prepare live limits while the demo keeps its own limits.
+    # Never import the live risk budget into training or paper execution.
+    if payload["trading_mode"] == "live":
+        for name in ("min_cash_reserve", "max_daily_loss", "min_order_amount_krw",
+                     "capital_risk_pct", "profile_min_net_edge_pct", "trading_fee_rate"):
+            payload[name] = _setting("LIVE_" + name.upper(), str(payload[name]), env_values)
+
     try:
         validated = SettingsModel.model_validate(payload)
     except ValidationError as exc:

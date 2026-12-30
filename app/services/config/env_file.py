@@ -75,7 +75,8 @@ class EnvFileService:
         return capital if capital > 0 else fallback
 
     def secret_value(self, key: str) -> dict[str, object]:
-        if key not in SECRET_KEYS:
+        # Exchange credentials are write-only, including on the legacy settings route.
+        if key != "TELEGRAM_BOT_TOKEN":
             return {
                 "status": "invalid",
                 "found": False,

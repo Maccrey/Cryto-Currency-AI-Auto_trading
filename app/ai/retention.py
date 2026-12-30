@@ -32,6 +32,7 @@ def maintain(db):
         raise ValueError("Price database needs repair")
     with db:
         quotes = db.execute("DELETE FROM ticks WHERE ts<?", (cutoff - KEEP_QUOTES,)).rowcount
+        db.execute("DELETE FROM minute_history WHERE ts<?", (cutoff - KEEP_QUOTES,))
         models = db.execute("""DELETE FROM models WHERE cutoff NOT IN
                             (SELECT cutoff FROM models ORDER BY cutoff DESC LIMIT ?)""", (KEEP_MODELS,)).rowcount
         db.execute("DELETE FROM price_replays WHERE cutoff NOT IN (SELECT cutoff FROM models)")
