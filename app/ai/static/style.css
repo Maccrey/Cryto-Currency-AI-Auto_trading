@@ -510,11 +510,32 @@ h2 svg {
 .performance .tabs button {
   padding: 0 16px;
 }
+.performance > .row {
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .numbers {
   margin: 6px 0 10px;
   gap: 24px;
+  flex-wrap: wrap;
   color: var(--muted);
   font-size: 12.5px;
+}
+.net-total {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+}
+#netAmount {
+  font-size: 14px;
+}
+.numbers > div {
+  flex-wrap: wrap;
+  row-gap: 5px;
+}
+.numbers > div > span {
+  white-space: nowrap;
 }
 .numbers strong {
   font-size: 27px;
@@ -768,7 +789,6 @@ input[type='checkbox'] {
   }
   .numbers {
     margin-top: 10px;
-    flex-wrap: wrap;
     justify-content: space-between;
     font-size: 11px;
   }
@@ -818,6 +838,12 @@ input[type='checkbox'] {
   }
 }
 @media (max-width: 360px) {
+  .performance .tabs button {
+    padding: 0 6px;
+  }
+  .numbers b {
+    margin-left: 1px;
+  }
   .brand {
     font-size: 18px;
     gap: 3px;

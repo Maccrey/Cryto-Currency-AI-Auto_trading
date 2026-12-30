@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#090d17" />
     <title>Orbit · AI 트레이더</title>
     <link rel="icon" type="image/svg+xml" href="/assets/orbit.svg" />
-    <link rel="stylesheet" href="/assets/style.css?v=fullscreen" />
+    <link rel="stylesheet" href="/assets/style.css?v=account" />
     <script defer src="/assets/network.js"></script>
-    <script defer src="/assets/dashboard.js?v=fullscreen"></script>
+    <script defer src="/assets/dashboard.js?v=account"></script>
   </head>
   <body>
     <header>
@@ -158,7 +158,9 @@
         </div>
         <div class="judgment" aria-live="polite">
           <div><span>AI 판단</span><strong id="decision">—</strong></div>
-          <div><span>1시간 예상 순수익률</span><strong id="forecast">—</strong></div>
+          <div title="지금 매수했을 때의 1시간 예상 순수익률입니다. 계좌 손익에는 반영되지 않습니다.">
+            <span>매수 가정 · 1시간 예측</span><strong id="forecast">—</strong>
+          </div>
         </div>
         <p id="reason"></p>
         <section id="position" aria-label="데모 계좌 보유 현황" hidden>
@@ -192,7 +194,7 @@
         <div class="learn">
           <div>7일 시세 <b id="ticks">—</b></div>
           <div>학습 표본 <b id="samples">—</b></div>
-          <div>데모 반영 <b id="feedback">—</b></div>
+          <div title="최근 학습에 반영한 데모 청산 건수">학습한 거래 <b id="feedback">—</b></div>
         </div>
         <div class="schedule">
           <span>최근 학습 <time id="trained">—</time></span
@@ -202,17 +204,19 @@
       <section class="panel performance">
         <div class="row">
           <h2>
-            <svg viewBox="0 0 24 24"><path d="M3 4v16h18M6 15l5-6 4 3 6-7" /></svg>누적 수익률
+            <svg viewBox="0 0 24 24"><path d="M3 4v16h18M6 15l5-6 4 3 6-7" /></svg>
+            <span id="returnTitle">데모 수익률</span>
           </h2>
           <div class="tabs" id="series" role="group" aria-label="수익률 종류">
-            <button aria-pressed="true" data-value="validation">순차 검증</button
-            ><button aria-pressed="false" data-value="demo">데모 매매</button>
+            <button aria-pressed="true" data-value="demo">데모 계좌</button>
+            <button aria-pressed="false" data-value="validation">과거 검증</button>
           </div>
         </div>
         <div class="numbers">
-          <strong id="net">—</strong>
+          <span class="net-total"><strong id="net">—</strong><b id="netAmount">—</b></span>
           <div>
-            <span>완료 거래 <b id="closed">—</b></span
+            <span title="매수와 매도 체결을 각각 집계합니다.">체결 <b id="fillCount">—</b></span
+            ><span title="보유 수량을 모두 매도한 횟수입니다.">청산 <b id="closed">—</b></span
             ><span>승률 <b id="win">—</b></span
             ><span>최대 낙폭 <b id="dd">—</b></span>
           </div>
@@ -221,7 +225,7 @@
           >
         </div>
         <div class="chart" id="returnChart">
-          <svg role="img" aria-label="거래 비용 차감 후 계좌 누적 수익률"></svg>
+          <svg role="img" aria-labelledby="returnTitle" aria-describedby="explain"></svg>
           <div class="empty">수익률 확인 중</div>
           <div class="tip" hidden></div>
         </div>

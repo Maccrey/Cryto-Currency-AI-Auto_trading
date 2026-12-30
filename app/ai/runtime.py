@@ -98,6 +98,7 @@ class Engine:
         self.snapshot = {}
         self.curve = []
         self.marks = []
+        self.fill_count = 0
 
     def restore(self, db):
         self.revision, self.limits, enabled = demo_config(db, self.settings)
@@ -396,6 +397,8 @@ class Engine:
         step = max(STEP, math.ceil((time.time() - first) / 1000 / STEP) * STEP)
         self.curve = [[ts, value / self.account.initial - 1] for ts, value in db.execute(
             "SELECT max(ts),value FROM equity GROUP BY cast(ts/? AS INTEGER) ORDER BY max(ts)", (step,))]
+        # Chart markers are capped, but the account totals cover the full ledger.
+        self.fill_count = db.execute("SELECT count(*) FROM trades").fetchone()[0]
         self.marks = list(reversed(db.execute(
             "SELECT ts,side,price,pnl FROM trades ORDER BY ts DESC LIMIT 200").fetchall()))
 
@@ -416,6 +419,7 @@ class Engine:
             at=self.at, change=self.change, decision=asdict(self.decision), signals=self.activations,
             cutoff=self.cutoff, created=self.created, report=self.report, edge=self.limits.edge,
             demo=dict(net=net, drawdown=account.drawdown, wins=account.wins, closed=account.closed,
+                      initial=account.initial, pnl=value - account.initial, fill_count=self.fill_count,
                       open=bool(account.qty), quantity=account.qty, equity=value,
                       cash=account.cash, cost=account.cost, entered=account.entered or None,
                       average=account.cost / account.qty / (1 + self.limits.fee) if account.qty else None,

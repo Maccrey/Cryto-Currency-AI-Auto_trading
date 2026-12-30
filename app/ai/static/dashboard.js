@@ -58,7 +58,7 @@ function stamp(ts, format = 'time') {
 }
 let data,
   interval = '15m',
-  series = 'validation',
+  series = $('series').querySelector('[aria-pressed="true"]').dataset.value,
   bars = [],
   lastChart = 0,
   requestId = 0,
@@ -423,27 +423,47 @@ function benchmarkLabel() {
   return Number.isFinite(weight) ? symbol + ' ' + +(weight * 100).toFixed(4) + '%' : symbol;
 }
 function returns() {
-  const v = series === 'demo' ? data?.demo : data?.report?.validation;
   const demo = series === 'demo';
-  $('compare').hidden = demo;
+  const v = demo ? data?.demo : data?.report?.validation;
+  const amount = demo ? (v?.pnl ?? v?.realized + v?.unrealized) : v?.net * data?.report?.limits?.initial;
+  const count = v?.fill_count ?? v?.fills?.length;
+  const noTrades = count === 0 && !v?.open && !v?.closed;
+  set('returnTitle', demo ? '데모 수익률' : '검증 수익률');
+  $('compare').hidden = demo || !v;
   set('benchmarkLabel', benchmarkLabel() + ' 보유 비교');
-  set('net', percent(v?.net, 4));
+  set('net', percent(v?.net, v?.net === 0 ? 2 : 4));
+  set(
+    'netAmount',
+    Number.isFinite(amount)
+      ? (amount > 0 ? '+' : '') + amount.toLocaleString('ko-KR', { maximumFractionDigits: 2 }) + '원'
+      : '—',
+  );
   color($('net'), v?.net);
-  set('closed', v ? number(v.closed) + '건' : '—');
+  color($('netAmount'), amount);
+  set('fillCount', v ? number(count) + '건' : '—');
+  set('closed', v ? number(v.closed) + '회' : '—');
   set('win', v?.closed ? number((v.wins / v.closed) * 100, 1) + '%' : '—');
-  set('dd', v ? number(v.drawdown * 100, 4) + '%' : '—');
+  set('dd', v ? number(v.drawdown * 100, v.drawdown ? 4 : 2) + '%' : '—');
   set(
     'explain',
-    demo ? '데모 계좌 · 평가손익과 거래 비용 반영' : '시간순 재학습 · 과거 모의 체결 · 거래 비용 반영',
+    !demo
+      ? '과거 시세로 모의 매매한 결과입니다. 데모 계좌에는 반영되지 않습니다.'
+      : noTrades
+        ? '시작 자금 ' + number(v.initial ?? v.equity) + '원 · 현재 평가액 ' + number(v.equity) + '원'
+        : v?.open
+          ? '보유 중 · 실현손익과 예상 매도 비용을 반영한 평가손익을 합산합니다.'
+          : '데모 계좌 · 시작 자금 대비 누적 실현손익',
   );
   const rows = v?.curve || [],
     n = rows.length;
   set('range', n ? stamp(rows[0][0], 'full') + ' – ' + stamp(rows.at(-1)[0], 'full') + ' KST' : '');
-  if (n < 2 || (demo && !v.fills.length))
+  if (n < 2)
     return empty(
       'returnChart',
       demo
-        ? '첫 데모 체결을 기다리고 있습니다.'
+        ? noTrades
+          ? '첫 데모 체결을 기다리고 있습니다.'
+          : '계좌 평가 기록을 수집하고 있습니다.'
         : data?.imported
           ? '불러온 모델에는 과거 검증 기록이 없습니다.'
           : '검증할 시세를 수집하고 있습니다.',
@@ -455,24 +475,29 @@ function returns() {
   const all = rows.flatMap((r) => (compare ? [r[1], r[2]] : [r[1]]));
   const hi = Math.max(0, ...all),
     lo = Math.min(0, ...all),
-    span = Math.max(0.00001, hi - lo);
+    span = hi - lo;
   const x = (i) => 2 + ((w - 6) * (rows[i][0] - rows[0][0])) / Math.max(1, rows[n - 1][0] - rows[0][0]);
-  const y = (v) => 12 + ((hi - v) / span) * (h - 48);
+  const y = (v) => (span ? 12 + ((hi - v) / span) * (h - 48) : (h - 24) / 2);
   const path = (k) =>
     rows.map((r, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(r[k]).toFixed(2)).join('');
   let svg =
     '<defs><linearGradient id="area" x2="0" y2="1"><stop stop-color="#8d80ff" stop-opacity=".32"/><stop offset="1" stop-color="#7467ff" stop-opacity="0"/></linearGradient></defs>';
   svg += axisX(rows, x, w, h, rows[n - 1][0] - rows[0][0] > 86400 ? 'day' : 'time');
   const decimals = span > 0.001 ? 2 : 4;
-  for (let i = 0; i <= 3; i++) {
+  // Use a single zero line for a flat return series.
+  if (!span) {
+    svg += label(w + 8, y(0) + 4, '0.00%');
+    if (noTrades) svg += label(w / 2, y(0) - 15, demo ? '데모 체결 없음' : '모의 체결 없음', 'middle');
+  }
+  for (let i = 0; span && i <= 3; i++) {
     const val = hi - (span * i) / 3;
     svg += line(0, y(val), w, y(val)) + label(w + 8, y(val) + 4, number(val * 100, decimals) + '%');
   }
   if (compare)
     svg +=
       '<path d="' + path(2) + '" stroke="#92a5bf" stroke-width="1.6" fill="none" stroke-dasharray="5 4"/>';
-  svg +=
-    '<path d="' + path(1) + ' L' + x(n - 1) + ' ' + (h - 22) + ' L2 ' + (h - 22) + 'Z" fill="url(#area)"/>';
+  if (span)
+    svg += '<path d="' + path(1) + ' L' + x(n - 1) + ' ' + y(0) + ' L2 ' + y(0) + 'Z" fill="url(#area)"/>';
   svg +=
     '<path d="' + path(1) + '" fill="none" stroke="#9b86ff" stroke-width="2.4" stroke-linejoin="round"/>';
   const marks = new Map();

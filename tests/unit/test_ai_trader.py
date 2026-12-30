@@ -129,6 +129,9 @@ def test_ledger_restart_and_notification_once_per_fill(cfg):
         alerts.boot()
         engine.on_tick(db, BASE+1, 1000, 100, .03)
         assert engine.account.qty and engine.decision.side == "buy"
+        open_position = engine.state()["demo"]
+        assert open_position["fill_count"] == 1 and open_position["closed"] == 0
+        assert open_position["net"] < 0 and open_position["pnl"] == pytest.approx(open_position["unrealized"])
         assert len(engine.activations[0]) == 14 and len(engine.activations[1]) == 16
         again = Engine(cfg)
         again.restore(db)
@@ -137,6 +140,8 @@ def test_ledger_restart_and_notification_once_per_fill(cfg):
         assert engine.account == again.account
         again.on_tick(db, BASE+7, 970, 180, .02)
         assert again.decision.side == "sell" and again.account.closed == 1
+        assert again.state()["demo"]["fill_count"] == 2
+        assert again.state()["demo"]["pnl"] == pytest.approx(again.state()["demo"]["realized"])
         assert db.execute("SELECT count(*) FROM trades").fetchone()[0] == 2
         assert db.execute("SELECT turnover FROM ticks WHERE ts=?", (BASE+4,)).fetchone()[0] == 50
         assert len(alerts.list_records()) == 2
@@ -321,6 +326,23 @@ def test_restart_trains_latest_closed_bar_and_respects_activation_delay(cfg, mon
         assert engine.state()["ready_at"] == latest + STEP
         engine.on_tick(db, latest + STEP + 1, 1000, 100, .001)
         assert engine.cutoff == latest and engine.pending is None
+
+
+def test_forecast_and_validation_losses_are_not_demo_trades(cfg):
+    engine = Engine(cfg)
+    with closing(connect(engine.root)) as db:
+        db.executemany("INSERT INTO ticks VALUES(?,?,?)", history(LOOKBACK*STEP, BASE-LOOKBACK*STEP))
+        engine.restore(db)
+        engine.cutoff = BASE-STEP
+        engine.model = replace(sample_network(), intercept=-.6)
+        engine.report = {"validation": {"net": -.000004, "closed": 1}}
+        engine.on_tick(db, BASE+1, 1000, 100, 0.)
+        state = engine.state()
+        assert state["decision"]["prediction"] < 0 and state["report"]["validation"]["net"] < 0
+        demo = state["demo"]
+        assert demo["pnl"] == demo["net"] == demo["fill_count"] == demo["closed"] == 0
+        assert demo["initial"] == demo["equity"] == demo["cash"]
+        assert demo["fills"] == [] and all(row[1] == 0 for row in demo["curve"])
 
 
 def test_position_metrics_split_realized_and_open_pnl(cfg):
