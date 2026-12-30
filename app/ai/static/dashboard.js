@@ -2,23 +2,27 @@
 const $ = (id) => document.getElementById(id);
 let currentMarket = new URLSearchParams(location.search).get('market'),
   symbol;
+const coin = document.querySelector('.coin');
+const xrpIcon = coin.querySelector('svg');
 function pairTabs(d) {
-  if (symbol && currentMarket !== d.market) return location.replace('/dashboard');
   currentMarket = d.market;
   symbol = currentMarket.slice(4);
   set('symbol', symbol);
   set('volumeUnit', symbol);
   document.title = symbol + ' / KRW · Orbit AI';
   document.querySelector('.settings-link').href = '/settings?market=' + currentMarket;
-  if (symbol !== 'XRP') {
-    const icon = document.querySelector('.coin');
-    icon.textContent = { BTC: '₿', ETH: 'Ξ', SOL: '◎' }[symbol] || symbol[0];
-    icon.dataset.coin = symbol;
+  if (symbol === 'XRP') {
+    coin.replaceChildren(xrpIcon);
+    delete coin.dataset.coin;
+  } else {
+    coin.textContent = { BTC: '₿', ETH: 'Ξ', SOL: '◎' }[symbol] || symbol[0];
+    coin.dataset.coin = symbol;
   }
   $('pairTabs').replaceChildren(
     ...d.markets.map((market) => {
       const tab = document.createElement('a');
       tab.href = '/dashboard?market=' + market;
+      tab.dataset.market = market;
       tab.textContent = market.slice(4) + ' / KRW';
       if (market === currentMarket) tab.setAttribute('aria-current', 'page');
       return tab;
@@ -705,31 +709,59 @@ function update(d) {
     loadForecasts();
   if (modelChanged || (series === 'demo' && old.at !== d.at)) returns();
 }
-async function fetchJson(url) {
+async function fetchJson(url, market = currentMarket) {
   const endpoint = new URL(url, location.origin);
-  if (currentMarket) endpoint.searchParams.set('market', currentMarket);
+  if (market) endpoint.searchParams.set('market', market);
   const res = await fetch(endpoint, { cache: 'no-store', signal: AbortSignal.timeout(8500) });
-  if (res.status === 409 && currentMarket) location.replace('/dashboard');
+  if (res.status === 409 && market && market === currentMarket) location.replace('/dashboard');
   if (!res.ok) throw Error('HTTP ' + res.status);
   return res.json();
 }
-let getting = false;
-async function loadState() {
-  if (getting) return;
+let getting = false,
+  stateRequest = 0;
+async function loadState(market = currentMarket, navigation = null) {
+  if (getting && !navigation) return;
+  const id = ++stateRequest;
   getting = true;
   try {
-    update(await fetchJson('/api/state'));
-    if (!requestId) loadBars(true);
+    const next = await fetchJson('/api/state', market);
+    if (id !== stateRequest) return;
+    if (market && next.market !== market) throw Error('Unexpected market');
+    const changed = data && next.market !== data.market;
+    if (changed) {
+      // Keep the document in fullscreen and discard replies from the previous tab.
+      if (navigation === 'tab') history.pushState(null, '', '/dashboard?market=' + next.market);
+      data = null;
+      bars = [];
+      lastChart = 0;
+      ++forecastRequest;
+      showForecasts(null);
+    }
+    update(next);
+    if (changed || !requestId) loadBars(true);
+    if (navigation === 'tab') $('pairTabs').querySelector('[aria-current]')?.focus({ preventScroll: true });
   } catch {
+    if (id !== stateRequest) return;
+    if (navigation === 'tab') return viewNotice('거래쌍을 불러오지 못했습니다. 잠시 후 다시 시도하세요.');
+    if (navigation === 'history') return location.reload();
     $('connect').classList.remove('ok');
     set('mode', '서버 연결 지연');
     set('phase', '연결 대기');
     set('reason', '서버 연결 지연 · 마지막 수신 값입니다.');
     window.updateNetwork({ online: false });
   } finally {
-    getting = false;
+    if (id === stateRequest) getting = false;
   }
 }
+$('pairTabs').addEventListener('click', (event) => {
+  const tab = event.target.closest('a[data-market]');
+  if (!tab || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  loadState(tab.dataset.market, 'tab');
+});
+window.addEventListener('popstate', () => {
+  loadState(new URLSearchParams(location.search).get('market'), 'history');
+});
 async function loadBars(force = false) {
   if (!symbol) return;
   const id = ++requestId;
@@ -778,6 +810,68 @@ tabs('series', (v) => {
   returns();
 });
 $('benchmark').onchange = returns;
+
+// Keep the whole dashboard, including the exit control, in the fullscreen element.
+const root = document.documentElement;
+const fullscreen = $('fullscreen');
+const fullscreenElement = () => document.fullscreenElement || document.webkitFullscreenElement;
+let expandedInTab = false,
+  noticeTimer;
+function viewNotice(message) {
+  clearTimeout(noticeTimer);
+  set('viewNotice', message);
+  noticeTimer = setTimeout(() => set('viewNotice', ''), 4000);
+}
+function syncFullscreen() {
+  const native = fullscreenElement() === root;
+  if (native) expandedInTab = false;
+  const active = native || expandedInTab;
+  root.classList.toggle('expanded', active);
+  fullscreen.setAttribute('aria-pressed', String(active));
+  fullscreen.title = active ? '전체화면 종료' : '전체화면';
+  fullscreen.setAttribute('aria-label', fullscreen.title);
+  if (!expandedInTab) set('viewNotice', '');
+}
+function expandInTab() {
+  if (fullscreenElement()) return;
+  expandedInTab = true;
+  syncFullscreen();
+  viewNotice('전체화면을 사용할 수 없어 브라우저 안에서 확대했습니다.');
+}
+fullscreen.onclick = async () => {
+  if (expandedInTab) {
+    expandedInTab = false;
+    syncFullscreen();
+    return;
+  }
+  if (fullscreenElement()) {
+    try {
+      if (document.exitFullscreen) await document.exitFullscreen();
+      else document.webkitExitFullscreen();
+    } catch {
+      viewNotice('브라우저의 전체화면 종료 버튼을 사용하세요.');
+    }
+    return;
+  }
+  try {
+    if (root.requestFullscreen) await root.requestFullscreen();
+    else if (root.webkitRequestFullscreen) root.webkitRequestFullscreen();
+    else expandInTab();
+  } catch {
+    expandInTab();
+  }
+};
+document.addEventListener('fullscreenchange', syncFullscreen);
+document.addEventListener('webkitfullscreenchange', syncFullscreen);
+document.addEventListener('webkitfullscreenerror', expandInTab);
+window.addEventListener('pageshow', syncFullscreen);
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && expandedInTab && !$('priceLog').open) {
+    expandedInTab = false;
+    syncFullscreen();
+  }
+});
+
 $('refresh').onclick = async () => {
   const b = $('refresh');
   b.disabled = true;
