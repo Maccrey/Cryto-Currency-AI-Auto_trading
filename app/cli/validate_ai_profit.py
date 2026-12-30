@@ -60,17 +60,26 @@ def training_data(bars):
     prices = quotes[np.isfinite(op)].reshape(-1, 3)
     w = windows(prices, int(t[-1]) + STEP)
     y = np.full(len(w.boundaries), np.nan)
+    # A gap at the start shortens the feature window.
+    y[:-1] = candle_outcomes(bars)[len(bars) + 1 - len(y):]
+    y[~w.valid] = np.nan
+    return w, y
+
+
+def candle_outcomes(bars):
+    """One-hour net labels. Incomplete future intervals have no outcome."""
+    op, low = bars[:, 1], bars[:, 3]
+    y = np.full(len(bars), np.nan)
+    if len(bars) <= N:
+        return y
     valid = sliding_window_view(np.isfinite(op), N+1).all(axis=1)
     i = np.flatnonzero(valid)
     threshold = op[i] * (1 - LIMITS.stop)
     crossed = sliding_window_view(low, N)[i] <= threshold[:, None]
     stop_fill = np.minimum(threshold, op[i + crossed.argmax(axis=1)])
     exits = np.where(crossed.any(axis=1), stop_fill, op[i+N])
-    # A gap at the start shortens the feature window.
-    j = i - (len(bars) + 1 - len(y))
-    use = w.valid[j]
-    y[j[use]] = exits[use] / op[i[use]] * LIMITS.factor - 1
-    return w, y
+    y[i] = exits / op[i] * LIMITS.factor - 1
+    return y
 
 
 def fit_block(task):

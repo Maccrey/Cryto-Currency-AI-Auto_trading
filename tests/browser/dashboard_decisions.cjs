@@ -34,6 +34,26 @@ test('Decision history distinguishes missed breakouts from demo fills', async (t
       buys: 1,
       zero_margin_buys: 1,
     };
+    d.pattern_trial = {
+      target: 0.1,
+      tested: 1215,
+      qualified: 0,
+      hours: 168,
+      label: '거래대금 4배 이상',
+      recent: 0.00302,
+      cagr: 0.00548,
+      closed: 8,
+      wins: 1,
+      trimmed: -0.00492,
+      started: d.now - 7200,
+      matches: 1,
+      holding: true,
+      forward_closed: 0,
+      forward_net: -0.00052,
+      last_match: d.now - 3600,
+      last_net: -0.004,
+    };
+    d.report.pattern_effect = { samples: 3, mae: 0.005 };
     d.decision_review = {
       hours: 14,
       count: 168,
@@ -64,6 +84,11 @@ test('Decision history distinguishes missed breakouts from demo fills', async (t
     '예상 순수익률 +0.380% 초과',
     '최근 5일 과거 모의 검증 · 기존 -0.0150% (매수 2회) → 새 기준 -0.0050% (매수 1회)',
     '오차 가산 없이 매수한 1회 포함',
+    '연복리 10% 검증 · 1,215개 조합 중 0개 통과',
+    '최근 2년 연복리 +0.302%',
+    '최대 이익 1건 제외 -0.492%',
+    '1시간 예측 오차 학습 3건',
+    '가상 보유 중 · 청산 0건 · 누적 -0.052% · 데모 주문 미반영',
     '+0.802%',
     '14건 중 이익 2건',
     '채점 대기',

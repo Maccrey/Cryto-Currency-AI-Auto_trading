@@ -624,10 +624,60 @@ const holdLabels = {
   shock: '시세 급변',
   minimum: '최소 매도액 미달',
 };
+function patternReview(trial, effect) {
+  $('patternTrial').hidden = !trial;
+  if (!trial) return;
+  set(
+    'patternTarget',
+    '연복리 ' +
+      number(100 * trial.target) +
+      '% 검증 · ' +
+      number(trial.tested) +
+      '개 조합 중 ' +
+      trial.qualified +
+      '개 통과',
+  );
+  set('patternName', trial.label + ' · 최대 ' + trial.hours / 24 + '일 보유');
+  set(
+    'patternReturns',
+    '5년 연복리 ' +
+      percent(trial.cagr, 3) +
+      ' · 최근 2년 연복리 ' +
+      percent(trial.recent, 3) +
+      ' (' +
+      trial.closed +
+      '건 중 ' +
+      trial.wins +
+      '건 이익) · 최대 이익 1건 제외 ' +
+      percent(trial.trimmed, 3),
+  );
+  set(
+    'patternLearning',
+    effect?.samples
+      ? '1시간 예측 오차 학습 ' + effect.samples + '건 · 평균 절대오차 ' + number(100 * effect.mae, 3) + '%p'
+      : '1시간 예측 오차 학습용 표본 대기 중',
+  );
+  set(
+    'patternForward',
+    '별도 모의 검증 · ' +
+      stamp(trial.started, 'full') +
+      '부터 ' +
+      trial.matches +
+      '회 탐지 · ' +
+      (trial.holding ? '가상 보유 중 · ' : '') +
+      '청산 ' +
+      trial.forward_closed +
+      '건 · 누적 ' +
+      percent(trial.forward_net, 3) +
+      ' · 데모 주문 미반영' +
+      (trial.last_match ? ' · 마지막 탐지 시 1시간 보정 예측 ' + percent(trial.last_net, 3) : ''),
+  );
+}
 function decisionReview(d) {
   const r = d.decision_review;
   $('decisionReview').hidden = !r;
   if (!r) return;
+  patternReview(d.pattern_trial, d.report?.pattern_effect);
   const best = r.best,
     learned = d.report?.breakout;
   set('reviewTitle', '최근 ' + r.hours + '시간 · 판단 ' + r.count + '회 · 매수 ' + r.buys + '회');

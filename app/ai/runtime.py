@@ -19,6 +19,7 @@ from app.ai.data import DAY, LOOKBACK, MARKET, STEP, WEEK, connect, import_week,
 from app.ai.forecasts import issue, settle
 from app.ai.market import seed_history
 from app.ai.model import LEGACY_VERSION, REFIT, VERSION, Network, breakout, train
+from app.ai.patterns import PatternTrial, study_for
 from app.ai.portable import dump_model, load_model
 from app.ai.policy import TAPER_FROM, Account, Decision, Limits
 from app.ai.preferences import Conflict, DemoSettings, demo_config
@@ -47,22 +48,23 @@ def ticker(client, clock=time.time, *, market=MARKET):
     return now, price, total, change
 
 
-def forecast(db, model, boundary):
+def forecast(db, model, boundary, study=None):
     if model is None:
-        return None, [], False
+        return None, [], False, None
     ticks = observations(db, boundary - LOOKBACK * STEP, boundary)
     try:
         w = windows(ticks, boundary)
     except ValueError:
-        return None, [], False
+        return None, [], False, None
     if not w.valid[-1]:
-        return None, [], False
+        return None, [], False, None
     x = w.features[-1]
     signals = model.activations(x)
     prediction = float(model.predict(x))
     if not math.isfinite(prediction):
-        return None, [], False
-    return prediction, [layer.round(4).tolist() for layer in signals], bool(breakout(x))
+        return None, [], False, None
+    match = bool(study.rule.matches(x)) if study and boundary >= study.end else None
+    return prediction, [layer.round(4).tolist() for layer in signals], bool(breakout(x)), match
 
 
 class Engine:
@@ -71,6 +73,8 @@ class Engine:
                 or settings.auto_promote_to_live):
             raise ValueError("AI trader requires a matching KRW demo pair without live promotion")
         self.market = settings.trade_market
+        self.study = study_for(self.market, time.time())
+        self.trial = None
         self.settings = settings
         self.allow_demo = settings.auto_trading_enabled
         self.limits = Limits.from_settings(settings)
@@ -115,6 +119,7 @@ class Engine:
             state = json.loads(row[0])
             self.account = Account(**state["account"])
             self.decision = Decision(**state["decision"])
+            self.trial = PatternTrial.restore(self.study, state.get("pattern_trial"))
             if self.account.initial != self.limits.initial:
                 raise ValueError("Initial capital differs from saved portfolio")
         elif db.execute("SELECT 1 FROM trades LIMIT 1").fetchone():
@@ -285,7 +290,7 @@ class Engine:
                     self.seeding = False
                 if self.stop.is_set():
                     raise ValueError("Market removed")
-            model, report = train(db, cutoff, limits, progress=update)
+            model, report = train(db, cutoff, limits, progress=update, market=self.market)
             try:
                 maintain(db)
                 self.cleanup_error = False
@@ -369,9 +374,16 @@ class Engine:
         signals = self.activations
         prediction = None
         detected = False
+        match = None
         if first:
             fresh = STEP <= now - self.cutoff <= 2 * REFIT
-            prediction, signals, detected = forecast(db, self.model if fresh else None, bucket)
+            prediction, signals, detected, match = forecast(db, self.model if fresh else None, bucket, self.study)
+        trial = self.trial
+        if self.study and now >= self.study.end:
+            effect = (self.report or {}).get("pattern_effect", {})
+            correction = effect.get("correction", 0.) if effect.get("key") == self.study.key else 0.
+            trial = trial or PatternTrial(self.study.key, int(now))
+            trial = trial.advance(self.study, now, price, move, match, prediction, correction)
         if protection:
             decision, trade = protection
         elif first:
@@ -392,6 +404,7 @@ class Engine:
                 decisions.record(db, bucket, decision, price, self.limits, detected, self.entry_buffer)
             db.execute("INSERT OR REPLACE INTO portfolio VALUES(1,?)", (
                 json.dumps(dict(account=asdict(account), decision=asdict(decision),
+                                pattern_trial=asdict(trial) if trial else None,
                                 at=now, total=total), allow_nan=False),))
             if trade:
                 db.execute("INSERT INTO trades VALUES(?,?,?,?,?,?,?,?,?,?)", trade)
@@ -401,7 +414,7 @@ class Engine:
             self.forecast_revision = now
         if first or settled:
             self.decision_review = decisions.review(db, now)
-        self.account, self.decision, self.activations = account, decision, signals
+        self.account, self.decision, self.activations, self.trial = account, decision, signals, trial
         self.recent.append(price)
         self.previous = self.at = now
         self.price, self.total, self.change, self.checked = price, total, change, bucket
@@ -438,6 +451,7 @@ class Engine:
             forecast_revision=self.forecast_revision,
             at=self.at, change=self.change, decision=asdict(self.decision), signals=self.activations,
             decision_review=self.decision_review, entry_buffer=self.entry_buffer, taper_from=TAPER_FROM,
+            pattern_trial=self.trial.summary(self.study, price) if self.trial else None,
             required_move=(1 + self.limits.edge + self.entry_buffer) / self.limits.factor - 1,
             cutoff=self.cutoff, created=self.created, report=self.report, edge=self.limits.edge,
             demo=dict(net=net, drawdown=account.drawdown, wins=account.wins, closed=account.closed,

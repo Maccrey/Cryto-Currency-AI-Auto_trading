@@ -9,6 +9,7 @@ import numpy as np
 
 from app.ai.data import DAY, WEEK, HORIZON, STEP, Window, observations, windows
 from app.ai.forecasts import replay_points
+from app.ai.patterns import learn_effect, study_for
 from app.ai.policy import Account, Limits
 
 MIN_SAMPLES = 360
@@ -78,7 +79,7 @@ class Network:
         return net
 
 
-def fit(x, y, ts):
+def fit(x, y, ts, *, half_life=DAY):
     """14 inputs, 16 tanh units, one return in percentage points. No random split."""
     if len(y) < MIN_SAMPLES or not np.isfinite(x).all() or not np.isfinite(y).all():
         raise ValueError("Not enough valid, settled trades")
@@ -91,8 +92,10 @@ def fit(x, y, ts):
     b = np.zeros(16)
     v = rng.normal(0, .05, 16)
     c = float(target.mean())
-    # Halve the influence of older regimes every 24 hours.
-    weight = np.exp2((ts - ts[-1]) / DAY)
+    # Default online recency is 24 hours. Historical experiments can use a longer scale.
+    if not np.isfinite(half_life) or half_life <= 0:
+        raise ValueError("Invalid recency half-life")
+    weight = np.exp2((ts - ts[-1]) / half_life)
     weight /= weight.sum()
     # Full-batch backpropagation with weight decay; deterministic hourly retraining.
     for _ in range(48):
@@ -321,7 +324,7 @@ def fit_policy(w, y, limits, progress=None):
     return network, entry, predictions, margins, folds, review
 
 
-def train(db, cutoff: int, limits: Limits, *, save=True, progress=None):
+def train(db, cutoff: int, limits: Limits, *, save=True, progress=None, market=None):
     """Only the final deployable model uses all settled labels in the trailing week."""
     ticks = observations(db, cutoff - WEEK, cutoff)
     w = windows(ticks, cutoff)
@@ -348,6 +351,9 @@ def train(db, cutoff: int, limits: Limits, *, save=True, progress=None):
                   mae=float(np.abs(predictions[tested]-y[tested]).mean()) if tested.any() else None,
                   limits=asdict(limits), cost=1/limits.factor - 1, breakout=review,
                   forecast_scale=network.forecast_scale, entry=entry, entry_comparison=comparison)
+    study = study_for(market, cutoff)
+    if study:
+        report["pattern_effect"] = learn_effect(study, w, y, predictions, cutoff, limits)
     if save:
         weights = network.dumps()
         if not np.allclose(Network.loads(weights).predict(w.features[known]), network.predict(w.features[known])):

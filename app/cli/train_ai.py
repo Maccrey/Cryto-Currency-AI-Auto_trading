@@ -31,7 +31,7 @@ def main():
     with closing(connect(market_root(settings.storage_dir, market))) as db:
         imported = import_week(db, settings.learning_log_dir, now) if market == MARKET else {}
         _, limits, _ = demo_config(db, settings)
-        _, report = train(db, cutoff, limits)
+        _, report = train(db, cutoff, limits, market=market)
         compact = maintain(db)
         if args.compact_archives:
             compact["archives"] = compress_archives(db, settings.learning_log_dir)
