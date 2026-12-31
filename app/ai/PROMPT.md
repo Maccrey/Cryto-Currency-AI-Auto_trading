@@ -4,12 +4,12 @@
 
 ## 다른 환경에 적용할 때 전달할 요청
 
-첨부한 `model.json`의 단일 신경망을 아래 규격에 맞춰 내 프로젝트에서 실행할 수 있도록 구현해 주세요. 모델은 해당 원화 거래쌍의 향후 1시간 비용 차감 후 수익률을 추정합니다. 현재가와 예측 금액을 함께 표시하고, 검증을 통과하기 전에는 주문을 보내지 마세요. 모델 파일은 데이터로만 읽고 API 키, 비밀번호나 거래 권한을 요구하지 마세요.
+첨부한 `model.json`의 단일 신경망을 아래 규격에 맞춰 내 프로젝트에서 실행할 수 있도록 구현해 주세요. v5는 한 신경망의 은닉층을 공유해 1시간 뒤 가격과 비용 차감 후 매매 수익률을 각각 예측합니다. 현재가와 예측 금액을 함께 표시하고, 검증을 통과하기 전에는 주문을 보내지 마세요. 모델 파일은 데이터로만 읽고 API 키, 비밀번호나 거래 권한을 요구하지 마세요.
 
-1. `format=orbit-net-1`, `version=net-1h-v4`, `market`, 입력 순서와 배열 모양을 확인하세요. 잘못된 파일, 다른 거래쌍, 유효하지 않은 숫자와 미래 시각은 거부하세요. `cutoff`는 학습 데이터의 배타적 종료 시각이며 `created`는 학습 완료 시각입니다. 둘 다 UTC 유닉스 초입니다.
+1. `format=orbit-net-1`, `version=net-1h-v5`, `market`, 입력 순서와 배열 모양을 확인하세요. 잘못된 파일, 다른 거래쌍, 유효하지 않은 숫자와 미래 시각은 거부하세요. `cutoff`는 학습 데이터의 배타적 종료 시각이며 `created`는 학습 완료 시각입니다. 둘 다 UTC 유닉스 초입니다.
 2. 300초 경계 직전까지 완성된 5분봉 48개를 과거부터 순서대로 사용하세요. 실시간은 관측한 체결가의 시가·최고가·최저가·종가와 원화 누적 거래대금 증가분의 합으로 봉을 만듭니다. 최초 과거 수집분은 1분봉 종가와 원화 거래대금을 **해당 분이 끝난 시각**에 관측한 것으로 처리합니다. 코인 수량을 거래대금으로 쓰지 마세요. 각 5분 구간은 시작 이상, 종료 미만입니다. 구간 양 끝과 관측 간격에 60초를 넘는 공백이 있으면 예측을 보류하세요.
 3. 아래 순서대로 14개 입력을 만들고 저장된 평균과 표준편차로 정규화하세요. 모델을 그대로 옮길 때 새 데이터로 정규화 계수를 다시 추정하지 마세요. 16개 은닉 노드와 출력층을 계산한 뒤 100으로 나누세요. 아래 돌파 조건에서만 `breakout_adjustment`를 수익률 비율 그대로 한 번 더합니다. 그 외 구간에서는 가격이 그대로일 때의 순수익률 `neutral`을 기준으로 `forecast_scale`을 적용합니다. 0.01은 1%입니다.
-4. 학습 목표는 진입 후 1시간 또는 손절선에 처음 도달한 때의 매도 결과이며, 해당 구간 내 실제로 종료된 데모 거래가 있으면 그 수익률을 반영합니다. 예상가는 이 수익률에서 왕복 비용을 역산한 참고값입니다. 손절과 가격 변화 때문에 1시간 후 체결가와 다를 수 있습니다.
+4. 매매 출력은 1시간 이내 손절과 비용을 반영합니다. 가격 출력은 예측 당시 가격에서 정확히 1시간 뒤 첫 관측가까지의 로그 변화를 학습합니다. 목표 시각에서 15초 안에 시세가 없으면 채점에서 제외합니다. 가격 출력에는 손절이나 비용을 적용하지 마세요. 각 봉의 6번째 값은 코인 수량입니다. UTC 일중 누적 수량 차이 또는 과거 1분봉 거래량을 합산하고, 수량 기록이 없으면 각 관측의 원화 거래대금을 그 시점 가격으로 나눠 합산하세요. 5분봉 종가만 이용한 수량 추정은 원본과 결과가 달라질 수 있습니다.
 5. 아래 코드를 기준으로 영벡터와 동일한 봉 표본에 대한 예측 결과를 비교하는 자동 테스트를 작성하세요. 학습 기준 시각에서 5분이 지나기 전이나 2시간이 지난 뒤에는 Orbit의 신규 매수 판단에 사용하지 않습니다. 과거 파일은 오프라인 검증에 사용하세요. 데이터 누수를 피하려면 학습 이후 시세로 순차 검증하고 기존 결과와 차이를 보고하세요.
 
 ## Python과 NumPy를 이용한 기준 구현
@@ -20,14 +20,24 @@ import math
 from pathlib import Path
 import numpy as np
 
+PRICE_FEATURES = ["gap", "upper_wick", "lower_wick", "return_30m", "acceleration_15m",
+                  "relative_volume_5m", "relative_volume_15m", "volume_pressure_1h",
+                  "volume_return_15m", "vwap_1h", "vwap_5m"]
+
 def read_model(path, market):
     m = json.loads(Path(path).read_text(encoding="utf-8"))
-    if (m["format"], m["version"], m["market"], m["step"], m["lookback"], m["horizon"]) != (
-        "orbit-net-1", "net-1h-v4", market, 300, 48, 3600
+    if m["version"] not in ("net-1h-v4", "net-1h-v5"):
+        raise ValueError("incompatible version")
+    if (m["format"], m["market"], m["step"], m["lookback"], m["horizon"]) != (
+        "orbit-net-1", market, 300, 48, 3600
     ):
         raise ValueError("incompatible model")
     shapes = dict(mean=(14,), scale=(14,), weights=(14, 16), bias=(16,), output=(16,), intercept=())
     shapes.update(breakout_adjustment=(), forecast_scale=(), neutral=())
+    if m["version"] == "net-1h-v5":
+        if m["price_features"] != PRICE_FEATURES:
+            raise ValueError("wrong price input order")
+        shapes["price_head"] = (3, 28)
     params = {k: np.asarray(m["network"][k], dtype=float) for k in shapes}
     if any(p.shape != shapes[k] or not np.isfinite(p).all() for k, p in params.items()):
         raise ValueError("invalid tensor")
@@ -39,13 +49,19 @@ def read_model(path, market):
         raise ValueError("invalid calibration")
     if not math.isclose(predict(params, np.zeros(14)), m["zero_prediction"], abs_tol=1e-12):
         raise ValueError("prediction mismatch")
+    if "price_head" in params:
+        h = params["price_head"]
+        if (np.any(h[1] < 1e-6) or h[0,-1] != 0 or h[1,-1] != 1 or np.abs(h[2]).sum() > 1
+                or not math.isclose(move(params, np.zeros(14), np.zeros(11)),
+                                    m["zero_price_move"], abs_tol=1e-12)):
+            raise ValueError("invalid price head")
     return m, params
 
 def features(bars):
     a = np.asarray(bars, dtype=float)
-    if a.shape != (48, 5) or not np.isfinite(a).all() or (a[:, :4] <= 0).any() or (a[:, 4] < 0).any():
+    if a.shape not in ((48, 5), (48, 6)) or not np.isfinite(a).all() or (a[:, :4] <= 0).any() or (a[:, 4:] < 0).any():
         raise ValueError("expected 48 complete OHLC and KRW turnover rows")
-    o, h, l, c, v = a.T
+    o, h, l, c, v = a[:, :5].T
     last = c[-1]
     ret = np.diff(np.log(c))
     r = np.log(last / o[[-1, -3, -12, -48]])
@@ -69,8 +85,36 @@ def predict(p, x):
         return net + float(p["breakout_adjustment"])
     return float(p["neutral"] + p["forecast_scale"] * (net - p["neutral"]))
 
+def price_inputs(bars, spot):
+    o, h, l, c, v, q = np.asarray(bars, dtype=float).T
+    r3, r6 = np.log(c[-1] / o[[-3, -6]])
+    total = q[-12:].sum()
+    rel = np.log((q[-3:].mean()+1e-9)/(q.mean()+1e-9))
+    pressure = (q[-12:] * np.sign(c[-12:] - o[-12:])).sum() / (total+1e-9)
+    def vwap(n):
+        value, qty = v[-n:].sum(), q[-n:].sum()
+        return value/qty if value > 0 and qty > 0 else c[-1]
+    return np.array([
+        np.log(spot/c[-1]), (h[-1]-max(o[-1], c[-1]))/c[-1], (min(o[-1], c[-1])-l[-1])/c[-1],
+        r6, 2*r3-r6, np.log((q[-1]+1e-9)/(total/12+1e-9)), rel, pressure, r3*rel,
+        np.log(vwap(12)/spot), np.log(vwap(1)/spot),
+    ])
+
+def move(p, x, extra):
+    a = np.clip((x - p["mean"]) / p["scale"], -4, 4)
+    hidden = np.tanh(a @ p["weights"] + p["bias"])
+    mean, scale, weights = p["price_head"]
+    z = np.clip((np.r_[hidden, extra]-mean[:-1])/scale[:-1], -4, 4)
+    return weights[-1] + z @ weights[:-1] + .25*extra[-1] - .35*extra[0]
+
 def estimate(m, p, bars, price):
-    net = predict(p, features(bars))
+    x = features(bars)
+    net = predict(p, x)
+    if "price_head" in p:
+        raw = price * math.exp(move(p, x, price_inputs(bars, price)))
+        return net, math.floor(raw + .5) if math.isfinite(raw) and raw >= .5 else None
+    # v4 only
+
     costs = m["assumptions"]
     fee = costs["fee"]
     drag = (costs["spread"] / 2 + costs["slippage"]) / 10000
@@ -81,6 +125,8 @@ def estimate(m, p, bars, price):
 
 호출 예시는 `m, p = read_model("model.json", "KRW-XRP")`, `net, won = estimate(m, p, bars, price)`입니다. 거래쌍 코드는 대상에 맞게 바꾸세요. `price`는 판단 시점의 현재가입니다.
 
-대시보드의 가격 예측은 이 파일의 모델 출력으로 계산합니다. 데모에서는 로컬에서 측정한 예측 오차를 매수 기준에 더하고, 예상 순수익률이 2%를 넘으면 주문 비중을 줄입니다. 파일을 가져온 환경의 검증 이력과 설정에 따라 매매 판단은 달라질 수 있습니다.
+v5에는 시가·고가·저가·종가·원화 거래대금·코인 수량 순서의 봉 48개와 양수인 현재가를 전달하세요. 가격 출력은 직전 종가와 5분 거래량 가중평균가에 대한 보정과 학습된 잔차의 합입니다. 가중치에는 과거 검증으로 정한 보정 계수가 이미 포함됩니다. 대시보드는 반올림 전 가격을 표시하고 원 단위로 적중을 채점합니다. v4는 기존 순수익률에서 가격을 환산합니다.
+
+데모에서는 로컬에서 측정한 예측 오차를 매수 기준에 더하고, 예상 순수익률이 2%를 넘으면 주문 비중을 줄입니다. 파일을 가져온 환경의 검증 이력과 설정에 따라 매매 판단은 달라질 수 있습니다.
 
 `assumptions` 중 `spread`와 `slippage`의 단위는 bp이며 `fee`, `stop`, `edge`는 비율입니다. `edge`는 학습에 사용한 최소 예상 순수익률입니다. 이전 `net-1h-v3` 파일은 Orbit으로 가져올 때 돌파 보정을 0으로 처리합니다. 파일에는 계좌, 개인 설정, 거래 내역, 원본 시세, 성과 기록과 매수·매도 비중을 정하는 주문 규칙이 들어 있지 않습니다. 예상 수익률은 수익을 보장하지 않습니다.

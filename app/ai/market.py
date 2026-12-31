@@ -11,6 +11,7 @@ import time
 import httpx
 
 from app.ai.data import MARKET, WEEK
+from app.ai.price import record_volume
 
 INTERVALS = {"15m": "minutes/15", "30m": "minutes/30", "1h": "minutes/60",
              "4h": "minutes/240", "1d": "days"}
@@ -117,9 +118,12 @@ def seed_history(db, client, market, cutoff, stop):
                     or not math.isfinite(price) or not math.isfinite(turnover)):
                 raise ValueError("Invalid minute history")
             if ts >= start:
-                batch.append((ts, price, turnover))
+                volume = row.get("candle_acc_trade_volume")
+                batch.append((ts, price, turnover, float(volume) if volume is not None else None))
         if not batch:
             break
         with db:
-            db.executemany("INSERT OR IGNORE INTO minute_history VALUES(?,?,?)", batch)
+            for ts, price, amount, volume in batch:
+                if db.execute("INSERT OR IGNORE INTO minute_history VALUES(?,?,?)", (ts, price, amount)).rowcount:
+                    record_volume(db, ts, volume, amount, price)
         end = min(row[0] for row in batch) - 60

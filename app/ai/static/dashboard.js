@@ -169,6 +169,72 @@ let priceSource = 'live',
   forecasts = null,
   forecastRequest = 0;
 
+const priceValue = (point) => point.raw ?? point.estimate;
+const priceLabel = (point) => number(priceValue(point), point.raw < 100000 ? 2 : 0);
+
+function showPriceBasis(point, comparison, live) {
+  const direct = point?.raw != null;
+  $('priceBasis').hidden = !direct && !comparison?.count;
+  set(
+    'priceMove',
+    direct
+      ? (live ? '예측 당시 ' : '마지막 검증 기준 ') +
+          number(point.base) +
+          '원 → ' +
+          priceLabel(point) +
+          '원 (' +
+          percent(point.change, 3) +
+          ')'
+      : '1시간 가격 예측',
+  );
+  set(
+    'priceComparison',
+    comparison?.count
+      ? '평균 절대오차 · AI ' +
+          number(comparison.mae, 3) +
+          '원 / 현재가 유지 ' +
+          number(comparison.baseline_mae, 3) +
+          '원'
+      : '첫 채점 대기',
+  );
+  set(
+    'priceFeatures',
+    direct
+      ? '입력값 · 15분 등락 ' +
+          percent(point.momentum) +
+          ' · 직전 5분 거래량은 1시간 평균의 ' +
+          number(point.volume_ratio, 2) +
+          '배 · 기준가 대비 직전 5분 거래량 가중평균가 ' +
+          percent(point.vwap_gap, 3) +
+          (point.volume_share == null
+            ? ''
+            : ' · 4시간 거래대금 중 ' +
+              number(point.volume_share * 100, 1) +
+              '%에 거래소 수량 사용, 나머지는 거래대금과 체결가로 추정')
+      : '',
+  );
+  set(
+    'priceRange',
+    direct && point.error80 != null
+      ? '과거 검증 오차의 80%가 들어온 폭을 적용하면 ' +
+          number(point.raw * Math.exp(-point.error80), 2) +
+          '원 ~ ' +
+          number(point.raw * Math.exp(point.error80), 2) +
+          '원입니다. 실제 가격은 이 범위를 벗어날 수 있습니다.'
+      : '',
+  );
+  set(
+    'priceSample',
+    comparison?.count
+      ? '가격을 직접 예측한 ' +
+          number(comparison.count) +
+          '건의 반올림 전 오차를 비교합니다. 원 단위로 기준가와 같았던 예측은 ' +
+          number(comparison.same) +
+          '건입니다.'
+      : '예측 시점에서 1시간이 지나면 같은 시점의 현재가를 유지한 경우와 오차를 비교합니다.',
+  );
+}
+
 function showForecasts(result) {
   forecasts = result;
   const live = priceSource === 'live';
@@ -177,18 +243,17 @@ function showForecasts(result) {
   const target = live && latest?.status === 'pending' ? latest : null;
   set(
     'priceTime',
-    live ? (target ? '1시간 환산 예상가 · ' + stamp(target.due) : '1시간 환산 예상가') : '과거 검증',
+    live
+      ? target
+        ? (target.raw == null ? '1시간 환산가 · ' : '1시간 예상가 · ') + stamp(target.due)
+        : '1시간 예상가'
+      : '과거 검증',
   );
   set(
     'estimated',
-    live
-      ? target
-        ? number(target.estimate) + '원'
-        : '—'
-      : result
-        ? number(result.points.length) + '건'
-        : '—',
+    live ? (target ? priceLabel(target) + '원' : '—') : result ? number(result.points.length) + '건' : '—',
   );
+  showPriceBasis(live ? target : latest, result?.comparison, live);
   set('hitCount', number(result?.hits));
   set('missCount', number(result?.misses));
   set('waitCount', number(result?.pending));
@@ -222,7 +287,9 @@ function renderLog(page) {
     const error = item.actual == null ? null : item.actual - item.estimate;
     const values = [
       stamp(item.due, 'full'),
-      number(item.estimate),
+      number(item.base),
+      priceLabel(item),
+      percent(item.change, 3),
       number(item.actual),
       (error > 0 ? '+' : '') + number(error),
       item.status === 'pending' ? '대기' : priceNames[item.status],
@@ -285,7 +352,7 @@ function forecastLayer(points, historyWidth, right, h, lastX, lastY, base, y) {
     const latest = points.at(-1);
     svg += rect(historyWidth, 3, right - historyWidth, base - 3, '#ffda54', 5, 0.035);
     svg += line(historyWidth, 3, historyWidth, base, '#84784b', '3 4');
-    svg += line(lastX, lastY, latest.x, y(latest.estimate), '#cdb555', '4 4', 1.15);
+    svg += line(lastX, lastY, latest.x, y(priceValue(latest)), '#cdb555', '4 4', 1.15);
     svg +=
       '<text class="price-target" x="' +
       (right - 2) +
@@ -296,7 +363,7 @@ function forecastLayer(points, historyWidth, right, h, lastX, lastY, base, y) {
       '</text>';
   }
   for (const mark of points) {
-    mark.y = y(mark.estimate);
+    mark.y = y(priceValue(mark));
     const col = priceColors[mark.status],
       waiting = mark.status === 'pending';
     if (waiting && mark === points.at(-1)) {
@@ -329,12 +396,19 @@ function markDetails(point) {
     stamp(point.issued, 'full') +
     ' → ' +
     stamp(point.due) +
-    '\n예상 ' +
-    number(point.estimate) +
+    (point.raw == null
+      ? '\n환산 예상 '
+      : '\n기준 ' + number(point.base) + '원 (' + percent(point.change, 3) + ')\n예상 ') +
+    priceLabel(point) +
     '원' +
     (point.actual == null
       ? ''
-      : '  ·  실제 ' + number(point.actual) + '원\n오차 ' + (diff > 0 ? '+' : '') + number(diff) + '원')
+      : '  ·  실제 ' +
+        number(point.actual) +
+        '원\n원 단위 오차 ' +
+        (diff > 0 ? '+' : '') +
+        number(diff) +
+        '원')
   );
 }
 
@@ -353,7 +427,7 @@ function market() {
   const width = w / n,
     x = (i) => (i + 0.5) * width;
   const marks = forecastPositions(rows, width, w, right, data?.now || Date.now() / 1000);
-  const estimates = marks.map((m) => m.estimate);
+  const estimates = marks.map(priceValue);
   const hi = Math.max(...rows.map((b) => b[2]), ...estimates),
     lo = Math.min(...rows.map((b) => b[3]), ...estimates);
   const span = Math.max(hi - lo, 4),

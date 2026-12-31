@@ -13,7 +13,8 @@ import zlib
 import numpy as np
 
 from app.ai.data import STEP, HORIZON, LOOKBACK
-from app.ai.model import LEGACY_VERSION, Network, VERSION
+from app.ai.model import LEGACY_VERSION, Network, PREVIOUS_VERSION, SUPPORTED, VERSION
+from app.ai.price import PRICE_FEATURES, readout
 
 MAX_FILE = 128 * 1024
 FORMAT = "orbit-net-1"
@@ -26,7 +27,7 @@ SPEC = dict(format=FORMAT, version=VERSION, step=STEP, lookback=LOOKBACK, horizo
 
 def assumptions(limits, version=VERSION):
     keys = {"fee", "spread", "slippage", "stop"}
-    if version == VERSION:
+    if version != LEGACY_VERSION:
         keys.add("edge")
     return {k: v for k, v in asdict(limits).items() if k in keys}
 
@@ -34,10 +35,15 @@ def assumptions(limits, version=VERSION):
 def dump_model(model, market, limits, cutoff, created):
     if model is None:
         raise ValueError("학습과 적용이 끝난 뒤 다운로드할 수 있습니다.")
-    return json.dumps(dict(**SPEC, market=market, cutoff=cutoff, created=created,
-                           assumptions=assumptions(limits), network=json.loads(model.dumps()),
-                           zero_prediction=float(model.predict(np.zeros(14)))),
-                      allow_nan=False, separators=(",", ":")).encode()
+    obj = dict(**SPEC, market=market, cutoff=cutoff, created=created, assumptions=assumptions(limits),
+               network=json.loads(model.dumps()), zero_prediction=float(model.predict(np.zeros(14))))
+    if model.price_head is None:
+        obj["version"] = PREVIOUS_VERSION
+    else:
+        obj["price_features"] = list(PRICE_FEATURES)
+        obj["zero_price_move"] = float(readout(model.price_head, model.activations(np.zeros(14))[1],
+                                               np.zeros(len(PRICE_FEATURES))))
+    return json.dumps(obj, allow_nan=False, separators=(",", ":")).encode()
 
 
 def package(model):
@@ -70,7 +76,7 @@ def _unpack(data):
 def load_model(data, market, limits):
     try:
         obj = _unpack(data)
-        if not isinstance(obj, dict) or obj.get("version") not in (VERSION, LEGACY_VERSION):
+        if not isinstance(obj, dict) or obj.get("version") not in SUPPORTED:
             raise ValueError
         if any(obj.get(k) != v for k, v in SPEC.items() if k != "version"):
             raise ValueError
@@ -81,8 +87,12 @@ def load_model(data, market, limits):
             raise ValueError
         fields = obj["network"]
         required = {"mean", "scale", "weights", "bias", "output", "intercept"}
-        if obj["version"] == VERSION:
+        if obj["version"] != LEGACY_VERSION:
             required.update(("breakout_adjustment", "forecast_scale", "neutral"))
+        if obj["version"] == VERSION:
+            required.add("price_head")
+            if obj.get("price_features") != list(PRICE_FEATURES) or type(obj.get("zero_price_move")) not in (int, float):
+                raise ValueError
         if (not isinstance(fields, dict)
                 or set(fields) != required
                 or type(obj["zero_prediction"]) not in (int, float)):
@@ -93,9 +103,13 @@ def load_model(data, market, limits):
         model = Network.loads(json.dumps(fields, allow_nan=False))
         if (model.breakout_adjustment > limits.stop or np.min(model.scale) < 1e-12
                 or (model.forecast_scale != 1. and not math.isclose(model.neutral, limits.factor - 1))
-                or any(np.max(np.abs(a)) > 1e6 for a in vars(model).values())
+                or any(np.max(np.abs(a)) > 1e6 for a in vars(model).values() if a is not None)
                 or not math.isclose(float(model.predict(np.zeros(14))), obj["zero_prediction"], abs_tol=1e-12)):
             raise ValueError
+        if model.price_head is not None:
+            check = readout(model.price_head, model.activations(np.zeros(14))[1], np.zeros(len(PRICE_FEATURES)))
+            if not math.isclose(check, obj["zero_price_move"], abs_tol=1e-12):
+                raise ValueError
     except (BadZipFile, zlib.error, RuntimeError, EOFError, TypeError, ValueError, OverflowError, KeyError):
         raise ValueError("모델 형식, 버전, 학습 시각 또는 가중치를 확인하세요.") from None
     if obj.get("market") != market:
@@ -103,4 +117,4 @@ def load_model(data, market, limits):
     if obj.get("assumptions") != assumptions(limits, obj["version"]):
         raise ValueError("모델의 거래 비용, 손절 또는 최소 예상 순수익률이 현재 설정과 다릅니다.")
     # No imported performance or account metrics are trusted.
-    return model, dict(cutoff=cutoff, version=VERSION, limits=asdict(limits), imported=True), created
+    return model, dict(cutoff=cutoff, version=obj["version"], limits=asdict(limits), imported=True), created

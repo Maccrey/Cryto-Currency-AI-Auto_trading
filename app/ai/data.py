@@ -53,6 +53,12 @@ def connect(root: Path) -> sqlite3.Connection:
           observed REAL, actual REAL, settled INTEGER NOT NULL DEFAULT 0
         );
         CREATE INDEX IF NOT EXISTS forecast_due ON price_forecasts(due) WHERE settled=0;
+        CREATE TABLE IF NOT EXISTS price_details(
+          bucket INTEGER PRIMARY KEY, details TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS price_volumes(
+          bucket INTEGER PRIMARY KEY, correction REAL NOT NULL, covered REAL NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS decision_log(
           bucket INTEGER PRIMARY KEY, ts REAL NOT NULL, cutoff INTEGER NOT NULL,
           price REAL NOT NULL, side TEXT NOT NULL, reason TEXT NOT NULL, prediction REAL,

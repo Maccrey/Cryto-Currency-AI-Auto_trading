@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#090d17" />
     <title>Orbit · AI 트레이더</title>
     <link rel="icon" type="image/svg+xml" href="/assets/orbit.svg" />
-    <link rel="stylesheet" href="/assets/style.css?v=decisions" />
+    <link rel="stylesheet" href="/assets/style.css?v=hour-price" />
     <script defer src="/assets/network.js"></script>
-    <script defer src="/assets/dashboard.js?v=pattern-trial"></script>
+    <script defer src="/assets/dashboard.js?v=hour-price"></script>
   </head>
   <body>
     <header>
@@ -68,7 +68,7 @@
         <div class="quote">
           <strong id="price">—</strong><span>원</span><b id="change" title="전일 종가 대비">—</b
           ><span id="chartStatus"></span>
-          <div id="nextPrice" title="매매 모델의 1시간 예상 순수익률에서 왕복 비용을 역산한 예상가">
+          <div id="nextPrice" title="5분마다 예측한 1시간 뒤의 가격">
             <span id="priceTime">1시간 후 예상</span><b id="estimated">—</b>
           </div>
         </div>
@@ -105,6 +105,12 @@
               <span id="pricePeriod">원 단위 일치</span> <b>기록 ›</b>
             </button>
           </div>
+          <details id="priceBasis" hidden>
+            <summary><span id="priceMove"></span> <span id="priceComparison"></span></summary>
+            <p id="priceFeatures"></p>
+            <p id="priceRange"></p>
+            <p id="priceSample"></p>
+          </details>
         </div>
         <dialog id="priceLog" aria-labelledby="logHeading">
           <div class="row">
@@ -112,15 +118,17 @@
             <button aria-label="기록 닫기" id="closeLog">×</button>
           </div>
           <p>
-            매매 모델의 예상 순수익률에서 왕복 비용을 역산한 가격입니다. 예상가와 실제가를 각각 원 단위로
-            반올림해 비교합니다.
+            기준가는 예측 당시 가격입니다. 기준가가 없는 이전 기록은 예상 순수익률에서 가격을 환산했습니다.
+            적중 여부와 표의 오차는 예상가와 실제가를 각각 원 단위로 반올림해 계산합니다.
           </p>
           <div id="logScroll">
             <table>
               <thead>
                 <tr>
                   <th>목표 시각</th>
+                  <th>기준가</th>
                   <th>예상가</th>
+                  <th>예상 변동</th>
                   <th>실제가</th>
                   <th>오차</th>
                   <th>결과</th>
@@ -159,7 +167,7 @@
         <div class="judgment" aria-live="polite">
           <div><span>AI 판단</span><strong id="decision">—</strong></div>
           <div title="지금 매수했을 때의 1시간 예상 순수익률입니다. 계좌 손익에는 반영되지 않습니다.">
-            <span>매수 가정 · 1시간 예측</span><strong id="forecast">—</strong>
+            <span>매수 가정 · 예상 순수익률</span><strong id="forecast">—</strong>
           </div>
         </div>
         <p id="reason"></p>

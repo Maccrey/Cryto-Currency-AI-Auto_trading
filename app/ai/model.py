@@ -11,10 +11,13 @@ from app.ai.data import DAY, WEEK, HORIZON, STEP, Window, observations, windows
 from app.ai.forecasts import replay_points
 from app.ai.patterns import learn_effect, study_for
 from app.ai.policy import Account, Limits
+from app.ai.price import HEAD_SHAPE, PriceStudy, volume_share
 
 MIN_SAMPLES = 360
 LEGACY_VERSION = "net-1h-v3"
-VERSION = "net-1h-v4"
+PREVIOUS_VERSION = "net-1h-v4"
+VERSION = "net-1h-v5"
+SUPPORTED = (VERSION, PREVIOUS_VERSION, LEGACY_VERSION)
 REFIT = 3600
 WARMUP = 2 * DAY
 MIN_BREAKOUTS = 5
@@ -50,6 +53,7 @@ class Network:
     breakout_adjustment: float = 0.
     forecast_scale: float = 1.
     neutral: float = 0.
+    price_head: np.ndarray | None = None
 
     def activations(self, x):
         inputs = np.clip((x - self.mean) / self.scale, -4, 4)
@@ -61,15 +65,22 @@ class Network:
         return calibrated_return(net, breakout(x), self.neutral, self.forecast_scale, self.breakout_adjustment)
 
     def dumps(self):
-        return json.dumps({k: np.asarray(v).tolist() for k, v in asdict(self).items()}, allow_nan=False)
+        return json.dumps({k: np.asarray(v).tolist() for k, v in asdict(self).items() if v is not None},
+                          allow_nan=False)
 
     @classmethod
     def loads(cls, s):
         net = cls(**{k: np.asarray(v, dtype=float) for k, v in json.loads(s).items()})
         expected = ((14,), (14,), (14, 16), (16,), (16,), (), (), (), ())
-        for value, shape in zip(vars(net).values(), expected, strict=True):
+        for value, shape in zip(vars(net).values(), (*expected, HEAD_SHAPE), strict=True):
+            if value is None and shape == HEAD_SHAPE:
+                continue
             if np.shape(value) != shape or not np.isfinite(value).all():
                 raise ValueError("Invalid weights in saved network")
+        if net.price_head is not None:
+            if (np.any(net.price_head[1] < 1e-6) or net.price_head[0, -1] != 0
+                    or net.price_head[1, -1] != 1 or np.abs(net.price_head[2]).sum() > 1):
+                raise ValueError("Invalid price readout")
         if (np.any(net.scale <= 0) or not 0 <= net.breakout_adjustment <= .01
                 or not .5 <= net.forecast_scale <= 1.5 or not -1 < net.neutral <= 0):
             raise ValueError("Invalid input scale or breakout adjustment")
@@ -156,7 +167,7 @@ def settled_returns(db, cutoff):
     return result
 
 
-def walk_forward(w, y, progress=None):
+def walk_forward(w, y, progress=None, *, price=None):
     """Retrain on each past hour boundary. A label ending on the boundary is still unknown."""
     pred = np.full(len(y), np.nan)
     start = int(w.boundaries[-1]) - WEEK + WARMUP
@@ -171,6 +182,8 @@ def walk_forward(w, y, progress=None):
             continue
         model = fit(w.features[train], y[train], w.boundaries[train])
         pred[test] = model.predict(w.features[test])
+        if price is not None:
+            price.fold(model, cut - STEP, test)
         folds += 1
     return pred, folds
 
@@ -306,12 +319,12 @@ def simulate(w: Window, pred, limits: Limits, *, margins=None):
                 fills=[[int(t[0]), t[1], t[2], t[7]] for t in fills])
 
 
-def fit_policy(w, y, limits, progress=None):
+def fit_policy(w, y, limits, progress=None, *, price=None):
     """Fit the deployed network and derive its order rules from earlier hourly tests."""
     known = np.isfinite(y)
     if known.sum() < MIN_SAMPLES:
         raise ValueError("Insufficient settled returns")
-    raw, folds = walk_forward(w, y, progress)
+    raw, folds = walk_forward(w, y, progress, price=price)
     if not folds:
         raise ValueError("Insufficient validation history")
     stressed = replace(limits, slippage=limits.slippage*2)
@@ -331,7 +344,12 @@ def train(db, cutoff: int, limits: Limits, *, save=True, progress=None, market=N
     if cutoff - ticks[-1, 0] > 60:
         raise ValueError("No fresh observations at the training cutoff")
     y, feedback = outcomes(w, limits, settled_returns(db, cutoff))
-    network, entry, predictions, margins, folds, review = fit_policy(w, y, limits, progress)
+    price = PriceStudy(w, db)
+    network, entry, predictions, margins, folds, review = fit_policy(w, y, limits, progress, price=price)
+    price_stats = price.finish(network, cutoff, predictions, limits.factor)
+    if price_stats is None:
+        raise ValueError("Insufficient settled price observations")
+    price_stats["volume_share"] = volume_share(w, db)
     validation = simulate(w, predictions, limits, margins=margins)
     stress = simulate(w, predictions, replace(limits, slippage=limits.slippage*2), margins=margins)
     # Same forecasts, cash, quotes and costs. Do not persist a second curve or
@@ -345,7 +363,7 @@ def train(db, cutoff: int, limits: Limits, *, save=True, progress=None, market=N
                       net=validation["net"], buys=validation["closed"] + int(validation["open"]))
     known = np.isfinite(y)
     tested = np.isfinite(predictions) & known
-    report = dict(version=VERSION, cutoff=cutoff, ticks=len(ticks), first=float(ticks[0,0]),
+    report = dict(version=VERSION, price=price_stats, cutoff=cutoff, ticks=len(ticks), first=float(ticks[0,0]),
                   last=float(ticks[-1,0]), samples=int(known.sum()), feedback=feedback,
                   tests=int(tested.sum()), folds=folds, validation=validation, stress_net=stress["net"],
                   mae=float(np.abs(predictions[tested]-y[tested]).mean()) if tested.any() else None,
@@ -356,9 +374,11 @@ def train(db, cutoff: int, limits: Limits, *, save=True, progress=None, market=N
         report["pattern_effect"] = learn_effect(study, w, y, predictions, cutoff, limits)
     if save:
         weights = network.dumps()
-        if not np.allclose(Network.loads(weights).predict(w.features[known]), network.predict(w.features[known])):
+        checked = Network.loads(weights)
+        if (not np.allclose(checked.predict(w.features[known]), network.predict(w.features[known]))
+                or not np.array_equal(checked.price_head, network.price_head)):
             raise ValueError("Model serialization failed")
-        replay = replay_points(w, predictions, limits.factor)
+        replay = replay_points(w, predictions, limits.factor, price=price)
         with db:
             db.execute("INSERT OR REPLACE INTO models VALUES(?,?,?,?)",
                        (cutoff, time.time(), json.dumps(report, allow_nan=False), weights))

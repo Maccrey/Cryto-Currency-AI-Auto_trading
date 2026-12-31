@@ -23,11 +23,20 @@ def implied_won(price, prediction, factor):
     return won(price) if math.isfinite(price) and price >= .5 else None
 
 
-def replay_points(w: Window, predicted, factor):
-    """Convert held-out trading signals only. Never use the fitted full-week model."""
+def price_info(base, move, features, extra, error80=None):
+    value = base * math.exp(float(move))
+    if not math.isfinite(value) or value < .5:
+        return None
+    return dict(raw=value, base=float(base), change=math.expm1(float(move)),
+                momentum=math.expm1(float(features[1])), volume_ratio=math.exp(float(extra[5])),
+                vwap_gap=math.expm1(float(extra[-1])), error80=error80)
+
+
+def replay_points(w: Window, predicted, factor, *, price=None):
+    """Only previously unseen test-fold outputs. Never use the fitted full-week model."""
     rows = []
     ts = w.ticks[:, 0]
-    for i in np.flatnonzero(np.isfinite(predicted)):
+    for i in np.flatnonzero(np.isfinite(price.forecasts if price is not None else predicted)):
         a = w.starts[i]
         if a == len(ts) or ts[a] - w.boundaries[i] > GRACE:
             continue
@@ -35,21 +44,29 @@ def replay_points(w: Window, predicted, factor):
         b = np.searchsorted(ts, due)
         if b == len(ts) or ts[b] > due + GRACE:
             continue
-        estimate = implied_won(w.ticks[a, 1], predicted[i], factor)
-        if estimate is not None:
-            rows.append([int(ts[a]), estimate, float(w.ticks[b, 1])])
+        if price is not None:
+            detail = price_info(price.base[i], price.forecasts[i], w.features[i], price.extra[i])
+            if detail:
+                rows.append([int(ts[a]), won(detail["raw"]), float(w.ticks[b, 1]), detail])
+        else:
+            estimate = implied_won(w.ticks[a, 1], predicted[i], factor)
+            if estimate is not None:
+                rows.append([int(ts[a]), estimate, float(w.ticks[b, 1])])
     return rows
 
 
-def issue(db, now, price, prediction, cutoff, factor):
-    estimate = implied_won(price, prediction, factor)
+def issue(db, now, price, prediction, cutoff, factor, *, detail=None):
+    estimate = won(detail["raw"]) if detail else implied_won(price, prediction, factor)
     if estimate is None:
         return False
     bucket = int(now // STEP) * STEP
     # A restart or a refit in this bucket must not move the existing dot.
-    return db.execute("""INSERT INTO price_forecasts(bucket,issued,due,cutoff,base,estimate)
+    created = db.execute("""INSERT INTO price_forecasts(bucket,issued,due,cutoff,base,estimate)
                       VALUES(?,?,?,?,?,?) ON CONFLICT(bucket) DO NOTHING""",
                       (bucket, now, now + HORIZON, cutoff, price, estimate)).rowcount > 0
+    if created and detail:
+        db.execute("INSERT INTO price_details VALUES(?,?)", (bucket, json.dumps(detail, allow_nan=False)))
+    return created
 
 
 def settle(db, now):
@@ -66,8 +83,9 @@ def settle(db, now):
 
 def summary(db, source, now, cutoff):
     if source == "live":
-        rows = db.execute("""SELECT issued,estimate,actual FROM price_forecasts
-                             WHERE due>=? AND issued<=? ORDER BY bucket""", (now-WEEK, now))
+        rows = db.execute("""SELECT f.issued,f.estimate,f.actual,d.details FROM price_forecasts f
+                             LEFT JOIN price_details d ON f.bucket=d.bucket
+                             WHERE f.due>=? AND f.issued<=? ORDER BY f.bucket""", (now-WEEK, now))
     elif source == "replay":
         saved = db.execute("SELECT replay FROM price_replays WHERE cutoff=?", (cutoff,)).fetchone()
         rows = json.loads(saved[0]) if saved else []
@@ -75,7 +93,12 @@ def summary(db, source, now, cutoff):
         raise ValueError("Unknown forecast source")
     points = []
     hits = misses = missing = pending = absolute = 0
-    for issued, estimate, actual in rows:
+    direct = repeated = 0
+    model_error = base_error = 0.
+    for issued, estimate, actual, *rest in rows:
+        detail = rest[0] if rest else None
+        if detail and source == "live":
+            detail = json.loads(detail)
         due = issued + HORIZON
         if actual is None:
             if now > due + GRACE:
@@ -84,14 +107,22 @@ def summary(db, source, now, cutoff):
             status = "pending"
             pending += 1
         else:
+            if detail:
+                direct += 1
+                repeated += int(estimate == won(detail["base"]))
+                model_error += abs(detail["raw"] - actual)
+                base_error += abs(detail["base"] - actual)
             actual = won(actual)
             error = abs(estimate - actual)
             absolute += error
             status = "hit" if error == 0 else "miss"
             hits += int(error == 0)
             misses += int(error != 0)
-        points.append(dict(issued=int(issued), due=int(due), estimate=estimate, actual=actual, status=status))
+        points.append(dict(issued=int(issued), due=int(due), estimate=estimate, actual=actual,
+                           status=status, **(detail or {})))
     scored = hits + misses
+    comparison = dict(count=direct, same=repeated, mae=model_error/direct if direct else None,
+                      baseline_mae=base_error/direct if direct else None)
     return dict(source=source, cutoff=cutoff, hits=hits, misses=misses, pending=pending, missing=missing,
                 accuracy=hits / scored if scored else None, mae=absolute / scored if scored else None,
-                points=points)
+                comparison=comparison, points=points)

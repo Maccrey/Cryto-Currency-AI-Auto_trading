@@ -176,7 +176,7 @@ def test_durable_buffer_and_decision_threshold_leave_chart_unchanged(tmp_path):
 def test_training_compares_policies_on_one_forecast_stream_without_booking_trades(tmp_path, monkeypatch):
     calls = []
 
-    def past_predictions(w, y, progress):
+    def past_predictions(w, y, progress, *, price):
         calls.append(w.boundaries[-1])
         raw = np.where(w.valid, -.018, np.nan)
         raw[-25] = .011

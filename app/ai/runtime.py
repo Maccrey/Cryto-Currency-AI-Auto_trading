@@ -16,13 +16,14 @@ import httpx
 
 from app.ai import decisions
 from app.ai.data import DAY, LOOKBACK, MARKET, STEP, WEEK, connect, import_week, market_root, observations, windows
-from app.ai.forecasts import issue, settle
+from app.ai.forecasts import issue, price_info, settle
 from app.ai.market import seed_history
-from app.ai.model import LEGACY_VERSION, REFIT, VERSION, Network, breakout, train
+from app.ai.model import REFIT, SUPPORTED, Network, breakout, train
 from app.ai.patterns import PatternTrial, study_for
 from app.ai.portable import dump_model, load_model
 from app.ai.policy import TAPER_FROM, Account, Decision, Limits
 from app.ai.preferences import Conflict, DemoSettings, demo_config
+from app.ai.price import candles, inputs, readout, record_volume, volume_share
 from app.ai.retention import maintain
 
 LOG = logging.getLogger(__name__)
@@ -45,26 +46,39 @@ def ticker(client, clock=time.time, *, market=MARKET):
     if (row["market"] != market or not all(map(math.isfinite, (price, total, change, stamp)))
             or price <= 0 or total < 0 or not -5 <= now - stamp / 1000 <= 30):
         raise ValueError("Invalid or delayed public ticker")
-    return now, price, total, change
+    try:
+        quantity = float(row.get("acc_trade_volume"))
+        if not math.isfinite(quantity) or quantity < 0:
+            quantity = None
+    except (TypeError, ValueError):
+        quantity = None
+    return now, price, total, change, quantity
 
 
-def forecast(db, model, boundary, study=None):
+def forecast(db, model, boundary, study, spot, error80):
     if model is None:
-        return None, [], False, None
+        return None, [], False, None, None
     ticks = observations(db, boundary - LOOKBACK * STEP, boundary)
     try:
         w = windows(ticks, boundary)
     except ValueError:
-        return None, [], False, None
+        return None, [], False, None, None
     if not w.valid[-1]:
-        return None, [], False, None
+        return None, [], False, None, None
     x = w.features[-1]
     signals = model.activations(x)
     prediction = float(model.predict(x))
     if not math.isfinite(prediction):
-        return None, [], False, None
+        return None, [], False, None, None
     match = bool(study.rule.matches(x)) if study and boundary >= study.end else None
-    return prediction, [layer.round(4).tolist() for layer in signals], bool(breakout(x)), match
+    detail = None
+    if model.price_head is not None:
+        extra = inputs(candles(w, db), spot)
+        move = readout(model.price_head, signals[1], extra)
+        detail = price_info(spot, move, x, extra, error80)
+        if detail:
+            detail["volume_share"] = volume_share(w, db)
+    return prediction, [layer.round(4).tolist() for layer in signals], bool(breakout(x)), match, detail
 
 
 class Engine:
@@ -90,7 +104,7 @@ class Engine:
         self.alerts = None
         self.recent = deque(maxlen=20)
         self.account = Account(self.limits.initial, self.limits.initial)
-        self.previous = self.total = self.price = self.change = None
+        self.previous = self.total = self.volume = self.price = self.change = None
         self.at = self.cutoff = self.created = self.checked = 0
         self.model = self.report = self.progress = None
         self.entry_buffer = 0.
@@ -132,12 +146,13 @@ class Engine:
                 "SELECT price FROM ticks ORDER BY ts DESC LIMIT 20").fetchall()))
             if self.previous == state.get("at"):
                 self.total = state.get("total")
+                self.volume = state.get("volume")
         now = time.time()
         self.decision_review = decisions.review(db, now)
         for cutoff, created, report, model in db.execute(
                 "SELECT cutoff,created,report,weights FROM models ORDER BY cutoff DESC"):
             report = json.loads(report)
-            if (cutoff <= now and report.get("version") in (VERSION, LEGACY_VERSION)
+            if (cutoff <= now and report.get("version") in SUPPORTED
                     and report["limits"] == asdict(self.limits)):
                 if cutoff + STEP > now:
                     self.pending = Network.loads(model), report, created
@@ -341,13 +356,13 @@ class Engine:
                     self.feed_error = True
                 self.stop.wait(max(.5, 3 - (time.time() - start)))
 
-    def on_tick(self, db, now, price, total, change):
+    def on_tick(self, db, now, price, total, change, volume=None):
         """Persist a quote, its decision, account and fill together or none of them."""
         with self.config_lock:
             if not self.stop.is_set():
-                self._on_tick(db, now, price, total, change)
+                self._on_tick(db, now, price, total, change, volume)
 
-    def _on_tick(self, db, now, price, total, change):
+    def _on_tick(self, db, now, price, total, change, volume):
         if (not all(map(math.isfinite, (now, price, total, change))) or price <= 0 or total < 0
                 or (self.previous is not None and now <= self.previous)):
             raise ValueError("Invalid quote")
@@ -361,9 +376,12 @@ class Engine:
             self.entry_buffer = self._local_buffer(self.report)
             self.pending = None
         delta = 0.
+        units = None
         if (self.total is not None and now - self.previous <= 60
                 and int(now // DAY) == int(self.previous // DAY)):
             delta = max(0., total - self.total)
+            if volume is not None and self.volume is not None:
+                units = volume - self.volume
         account = replace(self.account)
         previous_basis = account.cost / account.qty if account.qty else None
         move = price / self.recent[0] - 1 if self.recent else 0.
@@ -375,9 +393,12 @@ class Engine:
         prediction = None
         detected = False
         match = None
+        detail = None
         if first:
             fresh = STEP <= now - self.cutoff <= 2 * REFIT
-            prediction, signals, detected, match = forecast(db, self.model if fresh else None, bucket, self.study)
+            error80 = (self.report or {}).get("price", {}).get("error80")
+            prediction, signals, detected, match, detail = forecast(
+                db, self.model if fresh else None, bucket, self.study, price, error80)
         trial = self.trial
         if self.study and now >= self.study.end:
             effect = (self.report or {}).get("pattern_effect", {})
@@ -398,14 +419,17 @@ class Engine:
         value = account.mark(price, self.limits)
         with db:
             db.execute("INSERT INTO ticks VALUES(?,?,?)", (now, price, delta))
+            record_volume(db, now, units, delta, price)
             settled = settle(db, now)
-            issued = issue(db, now, price, prediction, self.cutoff, self.limits.factor)
+            # Only old model files are allowed to derive a price from trading returns.
+            legacy = prediction if self.model is not None and self.model.price_head is None else None
+            issued = issue(db, now, price, legacy, self.cutoff, self.limits.factor, detail=detail)
             if first and decision.ts == now:
                 decisions.record(db, bucket, decision, price, self.limits, detected, self.entry_buffer)
             db.execute("INSERT OR REPLACE INTO portfolio VALUES(1,?)", (
                 json.dumps(dict(account=asdict(account), decision=asdict(decision),
                                 pattern_trial=asdict(trial) if trial else None,
-                                at=now, total=total), allow_nan=False),))
+                                at=now, total=total, volume=volume), allow_nan=False),))
             if trade:
                 db.execute("INSERT INTO trades VALUES(?,?,?,?,?,?,?,?,?,?)", trade)
             if first or trade:
@@ -418,6 +442,7 @@ class Engine:
         self.recent.append(price)
         self.previous = self.at = now
         self.price, self.total, self.change, self.checked = price, total, change, bucket
+        self.volume = volume
         if first or trade:
             self.refresh_curve(db)
         self.publish()
