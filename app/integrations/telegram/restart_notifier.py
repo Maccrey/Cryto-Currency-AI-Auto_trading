@@ -79,7 +79,7 @@ class RestartNotifier:
         learning_enabled: bool | None = None,
         dashboard_url: str | None = None,
         settings_url: str | None = None,
-    ) -> None:
+    ) -> bool:
         try:
             self._gateway.send_message(
                 self._message_builder.build(
@@ -94,6 +94,7 @@ class RestartNotifier:
                     settings_url=settings_url,
                 ),
             )
+            return True
         except Exception:
             logger.exception(
                 "telegram_restart_notification_failed",
@@ -104,3 +105,4 @@ class RestartNotifier:
                     "cause": cause,
                 },
             )
+            return False

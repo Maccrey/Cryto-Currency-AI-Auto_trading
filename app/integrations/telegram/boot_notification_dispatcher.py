@@ -62,7 +62,7 @@ class BootNotificationDispatcher:
         notification_key = "|".join([app_name, market, cause, trading_mode or "unknown"])
         if self._should_skip_restart_notification(notification_key):
             return
-        self._restart_notifier.notify_restarted(
+        sent = self._restart_notifier.notify_restarted(
             app_name=app_name,
             restarted_at=triggered_at,
             cause=cause,
@@ -73,7 +73,8 @@ class BootNotificationDispatcher:
             dashboard_url=self._dashboard_url,
             settings_url=self._settings_url,
         )
-        self._record_restart_notification(notification_key)
+        if sent is not False:
+            self._record_restart_notification(notification_key)
 
     def _should_skip_restart_notification(self, notification_key: str) -> bool:
         if self._dedupe_store_path is None or self._restart_cooldown_seconds <= 0:

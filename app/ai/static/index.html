@@ -8,7 +8,7 @@
     <link rel="icon" type="image/svg+xml" href="/assets/orbit.svg" />
     <link rel="stylesheet" href="/assets/style.css?v=indicators" />
     <script defer src="/assets/network.js"></script>
-    <script defer src="/assets/dashboard.js?v=indicators"></script>
+    <script defer src="/assets/dashboard.js?v=loss-review"></script>
   </head>
   <body>
     <header>
@@ -180,7 +180,14 @@
             <p id="bestSignal"></p>
             <p id="entryRule"></p>
             <p id="moveRequired"></p>
+            <p id="skippedReview" hidden></p>
             <p id="entryComparison" hidden></p>
+            <div id="reflectionReview" hidden>
+              <div class="review-heading" id="lossSummary"></div>
+              <p id="lostTrade" hidden></p>
+              <p id="reflectionPerformance"></p>
+              <small id="telegramStatus"></small>
+            </div>
             <div id="indicatorReview" hidden>
               <div class="review-heading">보조지표 · 5분봉 14기간</div>
               <div class="indicator-values">

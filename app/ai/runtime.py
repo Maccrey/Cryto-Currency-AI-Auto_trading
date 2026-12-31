@@ -14,7 +14,7 @@ import time
 
 import httpx
 
-from app.ai import decisions
+from app.ai import decisions, reflection
 from app.ai.data import DAY, LOOKBACK, MARKET, STEP, WEEK, connect, import_week, market_root, observations, windows
 from app.ai.forecasts import issue, price_info, settle
 from app.ai.indicators import adjust, indicators
@@ -121,6 +121,7 @@ class Engine:
         self.forecast_revision = 0
         self.decision = Decision("hold", 0., "history", 0, None, 0)
         self.decision_review = None
+        self.loss_review = None
         self.training_error = None
         self.feed_error = False
         self.cleanup_error = False
@@ -157,6 +158,7 @@ class Engine:
                 self.volume = state.get("volume")
         now = time.time()
         self.decision_review = decisions.review(db, now)
+        self.loss_review = reflection.review(db, now)
         for cutoff, created, report, model in db.execute(
                 "SELECT cutoff,created,report,weights FROM models ORDER BY cutoff DESC"):
             report = json.loads(report)
@@ -326,6 +328,14 @@ class Engine:
                 LOG.exception("Post-training maintenance failed")
         return model, report, time.time()
 
+    def loss_cutoff(self):
+        # The next closed bar contains the committed exit. Once fitted, a
+        # restart or later settlement of the price target must not replay it.
+        loss = (self.loss_review or {}).get("last")
+        if loss and loss["closed"] >= max(self.cutoff, self.imported_at):
+            return (int(loss["closed"] // STEP) + 1) * STEP
+        return None
+
     def run(self):
         with (closing(connect(self.root)) as db, ThreadPoolExecutor(max_workers=1) as pool,
               httpx.Client(base_url=self.settings.upbit_base_url, timeout=4) as client):
@@ -352,6 +362,9 @@ class Engine:
                     if self.refit_requested and not future:
                         self.refit_requested, startup, retry = False, True, 0
                     scheduled = scheduled_cutoff(start, startup=startup or bool(retry and start >= retry))
+                    due = self.loss_cutoff()
+                    if due and start >= due:
+                        scheduled = max(scheduled, due)
                     startup = False
                     if (not future and not self.pending and start >= retry
                             and max(self.cutoff, self.imported_at) < scheduled):
@@ -459,6 +472,8 @@ class Engine:
             self.forecast_revision = now
         if first or settled:
             self.decision_review = decisions.review(db, now)
+        if first or settled or (trade and not account.qty):
+            self.loss_review = reflection.review(db, now)
         self.account, self.decision, self.activations, self.trial = account, decision, signals, trial
         self.entry_buffer, self.indicator_values = margin, values
         self.recent.append(price)
@@ -498,7 +513,8 @@ class Engine:
             forecast_revision=self.forecast_revision,
             at=self.at, change=self.change, decision=asdict(self.decision), signals=self.activations,
             indicators=self.indicator_values,
-            decision_review=self.decision_review, entry_buffer=self.entry_buffer, taper_from=TAPER_FROM,
+            decision_review=self.decision_review, loss_review=self.loss_review,
+            entry_buffer=self.entry_buffer, taper_from=TAPER_FROM,
             pattern_trial=self.trial.summary(self.study, price) if self.trial else None,
             required_move=(1 + self.limits.edge + self.entry_buffer) / self.limits.factor - 1,
             cutoff=self.cutoff, created=self.created, report=self.report, edge=self.limits.edge,
@@ -516,8 +532,10 @@ class Engine:
         now = time.time()
         data = self.snapshot
         pending = self.pending
-        return dict(**data, now=now, online=bool(data.get("at") and now - data["at"] <= 20
+        hourly = scheduled_cutoff(now) + REFIT
+        return dict(**data, now=now, telegram=self.alerts.gateway.status() if self.alerts else None,
+                    online=bool(data.get("at") and now - data["at"] <= 20
                                                 and not self.feed_error),
                     ready_at=pending[1]["cutoff"] + STEP if pending else None,
                     progress=self.progress, seeding=self.seeding, training_error=self.training_error,
-                    cleanup_error=self.cleanup_error, next_fit=scheduled_cutoff(now) + REFIT)
+                    cleanup_error=self.cleanup_error, next_fit=min(hourly, self.loss_cutoff() or hourly))

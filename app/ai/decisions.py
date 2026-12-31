@@ -27,6 +27,7 @@ def review(db, now):
         WHERE d.bucket>? AND d.bucket<=? ORDER BY d.bucket DESC
     """, (end - REVIEW_HOURS * 3600, end))
     counts, holds = Counter(), Counter()
+    evaluated = positive = 0
     signals = []
     best = None
     first = latest = None
@@ -36,6 +37,9 @@ def review(db, now):
         counts[side] += 1
         if side == "hold":
             holds[reason] += 1
+            if reason in ("edge", "uncertainty") and settled and actual is not None:
+                evaluated += 1
+                positive += int(actual / price * factor > 1.)
         if (reason in ("edge", "uncertainty") and prediction is not None
                 and (best is None or prediction > best["net"])):
             best = dict(ts=ts, net=prediction, edge=edge)
@@ -47,4 +51,5 @@ def review(db, now):
                                 net=result, pending=settled == 0))
     return dict(hours=REVIEW_HOURS, first=first, latest=latest, count=counts.total(),
                 buys=counts["buy"], sells=counts["sell"], holds=dict(holds.most_common()),
-                best=best, breakouts=len(signals), recent=signals[:3])
+                best=best, breakouts=len(signals), recent=signals[:3],
+                skipped=dict(evaluated=evaluated, positive=positive))

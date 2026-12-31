@@ -99,7 +99,7 @@ class DailyReportService:
         """24시간 매매 현황 리포트를 텔레그램으로 전송합니다."""
         try:
             message = self._build_report_message()
-            self._gateway.send_message(message)
+            await asyncio.to_thread(self._gateway.send_message, message)
             logger.info("daily_report_sent")
         except Exception:
             logger.exception("daily_report_send_failed")
@@ -163,7 +163,7 @@ class DailyReportService:
         lines.extend([
             "",
             "📈 체결 현황",
-            f"매수 {stats_24h['buy_count']}회  ·  매도 {stats_24h['sell_count']}회  ·  손절 {stats_24h['stop_loss_count']}회",
+            f"매수 횟수: {stats_24h['buy_count']}회  ·  매도 횟수: {stats_24h['sell_count']}회  ·  손절 {stats_24h['stop_loss_count']}회",
             f"실현 손익: {self._format_pnl(stats_24h['realized_pnl'])}",
         ])
 

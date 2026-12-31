@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import json
 import ssl
+import time
 from typing import Any, Callable
 from urllib import request
+from urllib.error import HTTPError
 
 import certifi
 
@@ -44,8 +46,24 @@ class TelegramHttpGateway:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with self._urlopen(req, timeout=self._timeout_sec, context=self._ssl_context) as response:
-            response.read()
+        for attempt in range(2):
+            try:
+                with self._urlopen(req, timeout=self._timeout_sec, context=self._ssl_context) as response:
+                    data = json.loads(response.read())
+            except HTTPError as exc:
+                # Retry only an explicit rate rejection. A timeout could follow an accepted send.
+                with exc:
+                    if exc.code != 429:
+                        raise RuntimeError(f"Telegram rejected the request ({exc.code})") from None
+                    data = json.loads(exc.read())
+            if isinstance(data, dict) and data.get("ok") is True:
+                return
+            if isinstance(data, dict) and data.get("error_code") == 429 and not attempt:
+                wait = (data.get("parameters") or {}).get("retry_after")
+                if type(wait) is int and 0 < wait <= 15:
+                    time.sleep(wait)
+                    continue
+            raise RuntimeError("Telegram did not confirm delivery")
 
     def _format_message(self, message: str) -> str:
         server_name = self._current_server_name()

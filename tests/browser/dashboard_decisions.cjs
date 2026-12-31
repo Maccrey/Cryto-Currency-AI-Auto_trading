@@ -28,6 +28,15 @@ test('Decision history distinguishes missed breakouts from demo fills', async (t
     d.report = { ...d.report, breakout: { samples: 14, wins: 2, adjustment: 0 } };
     d.indicators = [58.21, 0.00312, 19.32];
     d.report.entry = { buffer: 0.002 };
+    d.loss_review = { closed: 0, losses: 0, last: null };
+    d.report.reflection = {
+      samples: 910,
+      losses: 0,
+      active: [false, true, true, false],
+      before: 0.00328,
+      after: 0.00321,
+    };
+    d.telegram = { last_sent: d.now, last_failed: d.now - 30 };
     d.report.indicators = {
       entry: { active: true, samples: 900 },
       band: { active: false, samples: 812 },
@@ -64,6 +73,7 @@ test('Decision history distinguishes missed breakouts from demo fills', async (t
       hours: 14,
       count: 168,
       buys: 0,
+      skipped: { evaluated: 152, positive: 33 },
       holds: { edge: 165, uncertainty: 1, stale: 2 },
       first: d.now - 50100,
       latest: d.now,
@@ -82,6 +92,11 @@ test('Decision history distinguishes missed breakouts from demo fills', async (t
   const content = await review.innerText();
   for (const label of [
     '판단 168회 · 매수 0회',
+    '최근 7일 데모 복기 · 청산 0건 · 손실 0건',
+    '손실 학습 0건 · 현재 보정 적용 2/4개 조건',
+    '순수익률 평균 절대오차 0.3280 → 0.3210%p',
+    '텔레그램 전송 확인',
+    '기준 미달 후 1시간이 지난 152회 중 33회',
     '순수익 기준 미달 165회',
     '예측 오차 반영 후 미달 1회',
     '모델 만료 2회',

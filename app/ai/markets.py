@@ -1,4 +1,5 @@
 """Run an isolated demo engine and candle cache for each configured KRW pair."""
+import asyncio
 from contextlib import ExitStack, closing
 from dataclasses import dataclass, replace
 import json
@@ -9,7 +10,7 @@ from threading import RLock
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.ai.alerts import Notifications
+from app.ai.alerts import Notifications, Pacing
 from app.ai.data import MARKET, MARKETS, connect, market_root
 from app.ai.market import CandleCache
 from app.ai.preferences import Conflict
@@ -33,20 +34,16 @@ class Pair:
     engine: Engine
     candles: CandleCache
 
-    def start(self, *, notify=False):
+    def start(self, pacing):
         cfg = self.engine.settings
         if cfg.telegram_bot_token and cfg.telegram_chat_id:
-            self.engine.alerts = Notifications(self.engine)
+            self.engine.alerts = Notifications(self.engine, pacing=pacing)
         try:
             self.engine.start()
         except Exception:
-            if notify and self.engine.alerts:
+            if self.engine.alerts:
                 self.engine.alerts.boot(failed=True)
             raise
-        if self.engine.alerts:
-            if notify:
-                self.engine.alerts.boot()
-            self.engine.alerts.report.start()
 
     def close(self):
         self.engine.close()
@@ -61,6 +58,8 @@ class Markets:
         self.path = market_root(settings.storage_dir, MARKET) / "markets.json"
         self.lock = RLock()
         self.running = False
+        self.pacing = Pacing()
+        self.loop = None
         self.revision = 0
         self.requested = list(dict.fromkeys([settings.trade_market, "KRW-BTC", "KRW-ETH"]))
         if self.path.is_file():
@@ -77,11 +76,18 @@ class Markets:
 
     def start(self):
         with self.lock:
-            for i, market in enumerate(self.requested):
+            try:
+                self.loop = asyncio.get_running_loop()
+            except RuntimeError:
+                self.loop = None
+            for market in self.requested:
                 if market not in self.pairs:
                     self.pairs[market] = self.create(market)
-                self.pairs[market].start(notify=i == 0)
+                self.pairs[market].start(self.pacing)
             self.running = True
+            for pair in self.pairs.values():
+                if pair.engine.alerts:
+                    pair.engine.alerts.activate(self.loop)
 
     def close(self):
         with self.lock:
@@ -135,7 +141,7 @@ class Markets:
                                 pair = additions[market] = self.create(market)
                                 locks.enter_context(pair.engine.config_lock)
                                 if self.running:
-                                    pair.start()
+                                    pair.start(self.pacing)
                                 else:
                                     with closing(connect(pair.engine.root)) as db:
                                         pair.engine.restore(db)
@@ -153,6 +159,9 @@ class Markets:
                 for pair in additions.values():
                     pair.close()
                 raise
+            for pair in additions.values():
+                if pair.engine.alerts:
+                    pair.engine.alerts.activate(self.loop, added=True)
             for pair in removed:
                 pair.close()
             return self.listing()

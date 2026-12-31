@@ -1,10 +1,12 @@
-"""The existing Telegram channel consumes only committed AI demo fills."""
+"""Per-market Telegram events. Only committed demo fills can trigger a trade alert."""
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import datetime
 import os
+import threading
+import time
 
 from app.ai.data import MARKET, connect
 from app.core.network import build_browser_urls
@@ -22,6 +24,44 @@ from app.services.reporting.daily_goal import KST, calculate_daily_goal_progress
 from app.services.reporting.daily_report import DailyReportService
 
 
+class Pacing:
+    """All markets in one registry share the same destination."""
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.next_send = 0.
+
+    def send(self, gateway, text):
+        with self.lock:
+            delay = self.next_send - time.monotonic()
+            if delay > 0:
+                time.sleep(delay)
+            try:
+                gateway.send_message(text)
+            finally:
+                self.next_send = time.monotonic() + 1.05
+
+
+class Delivery:
+    def __init__(self, gateway, pacing):
+        self.gateway, self.pacing = gateway, pacing
+        self.last_sent = self.last_failed = None
+
+    def send_message(self, message):
+        try:
+            if self.pacing:
+                self.pacing.send(self.gateway, message)
+            else:
+                self.gateway.send_message(message)
+        except Exception:
+            self.last_failed = time.time()
+            # HTTP exceptions may include a request URL with the bot token.
+            raise RuntimeError("Telegram delivery failed") from None
+        self.last_sent = time.time()
+
+    def status(self):
+        return dict(last_sent=self.last_sent, last_failed=self.last_failed)
+
+
 def record(trade, market=MARKET):
     ts, side, price, quantity, fee, reason = trade[:6]
     fill = FillResult(market, side, price, quantity, fee, "filled", "demo", True, reason == "stop")
@@ -30,13 +70,15 @@ def record(trade, market=MARKET):
 
 
 class Notifications:
-    def __init__(self, engine, *, gateway=None):
+    def __init__(self, engine, *, gateway=None, pacing=None):
         self.engine = engine
         cfg = engine.settings
         env = EnvFileService(cfg.env_file_path)
-        self.gateway = gateway or TelegramHttpGateway(
+        channel = gateway or TelegramHttpGateway(
             bot_token=cfg.telegram_bot_token, chat_id=cfg.telegram_chat_id, server_name=cfg.server_name,
             server_name_provider=lambda: env.server_name(fallback=cfg.server_name))
+        self.gateway = Delivery(channel, pacing)
+        self.loop = None
         self.worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="telegram")
         self.notifier = TelegramNotifier(
             gateway=self.gateway, daily_goal_progress_provider=lambda: calculate_daily_goal_progress(
@@ -65,13 +107,26 @@ class Notifications:
             restart_notifier=RestartNotifier(
                 gateway=self.gateway, message_builder=RestartMessageBuilder(automatic=cfg.auto_trading_enabled)),
             hard_stop_notifier=HardStopNotifier(gateway=self.gateway),
-            dashboard_url=url["dashboard_url"],
-            dedupe_store_path=cfg.restart_state_path.parent / "boot-notification-state.json")
+            dashboard_url=url["dashboard_url"] + "?market=" + self.engine.market,
+            dedupe_store_path=self.engine.root / "boot-notification-state.json")
         state = BootState(failed, failed, not failed and cfg.auto_trading_enabled and bool(self.engine.model),
                           "AI demo recovery" if failed else None, None if failed else self.portfolio(), None)
         self.worker.submit(dispatcher.dispatch_boot_event, app_name=cfg.app_name, market=self.engine.market,
                            triggered_at=datetime.now(KST).isoformat(timespec="seconds"), cause="process_restart",
                            boot_state=state, trading_mode="demo", learning_enabled=True)
+
+    def activate(self, loop, *, added=False):
+        # FastAPI runs settings changes on a worker thread. Bind scheduled reports
+        # to the server loop, only after the selection was successfully saved.
+        self.loop = loop
+        if loop is not None:
+            loop.call_soon_threadsafe(self.report.start)
+        if not added:
+            self.boot()
+        elif self.engine.settings.telegram_notify_in_demo:
+            mode = "데모 자동매매" if self.engine.settings.auto_trading_enabled else "데모 관찰"
+            self.worker.submit(self.gateway.send_message,
+                               f"거래쌍 추가 · {self.engine.market}\n{mode} · AI 학습 및 시세 알림 시작")
 
     def after_tick(self, now, price, move, trade, entry_basis):
         cfg = self.engine.settings
@@ -89,5 +144,6 @@ class Notifications:
                                recent_change_pct=move, current_price=price, mode="demo")
 
     def close(self):
-        self.report.stop()
+        if self.loop is not None and not self.loop.is_closed():
+            self.loop.call_soon_threadsafe(self.report.stop)
         self.worker.shutdown(wait=True)

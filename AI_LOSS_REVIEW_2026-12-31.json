@@ -1,0 +1,2660 @@
+{
+  "original": {
+    "overall": {
+      "previous": {
+        "samples": 28560,
+        "buys": 1,
+        "wins": 0,
+        "closed": 1,
+        "pnl": -642.2214658819139,
+        "feedback": 0,
+        "losses": 0,
+        "mae": 0.004578804382300254
+      },
+      "corrected": {
+        "samples": 28560,
+        "buys": 1,
+        "wins": 0,
+        "closed": 1,
+        "pnl": -642.2214658819139,
+        "feedback": 0,
+        "losses": 0,
+        "mae": 0.004567239352878424
+      },
+      "baseline": {
+        "samples": 28560,
+        "buys": 1,
+        "wins": 0,
+        "closed": 1,
+        "pnl": -642.2214658819139,
+        "feedback": 1,
+        "losses": 1,
+        "mae": 0.004578804382300254
+      },
+      "recursive": {
+        "samples": 28560,
+        "buys": 1,
+        "wins": 0,
+        "closed": 1,
+        "pnl": -642.2214658819139,
+        "feedback": 1,
+        "losses": 1,
+        "mae": 0.004567088198794945
+      }
+    },
+    "weeks": {
+      "2022-03": {
+        "previous": {
+          "samples": 1428,
+          "error": 8.314499279122547,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 8.30621235752463,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 8.314499279122547,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 8.30621235752463,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2022-06": {
+        "previous": {
+          "samples": 1428,
+          "error": 10.064945614348737,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 10.0538372948128,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 10.064945614348737,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 10.0538372948128,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2022-09": {
+        "previous": {
+          "samples": 1428,
+          "error": 5.207184177010717,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 5.191596762862604,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 5.207184177010717,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 5.191596762862604,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2022-12": {
+        "previous": {
+          "samples": 1428,
+          "error": 4.0330178111985955,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 3.9911374277704175,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 4.0330178111985955,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 3.9911374277704175,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2023-03": {
+        "previous": {
+          "samples": 1428,
+          "error": 7.703716090286955,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 7.654347863690337,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 7.703716090286955,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 7.654347863690337,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2023-06": {
+        "previous": {
+          "samples": 1428,
+          "error": 7.200194343826208,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 7.185126524412751,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 7.200194343826208,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 7.185126524412751,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2023-09": {
+        "previous": {
+          "samples": 1428,
+          "error": 4.040272620430772,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 4.029685745392673,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 4.040272620430772,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 4.029685745392673,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2023-12": {
+        "previous": {
+          "samples": 1428,
+          "error": 6.3298130713623255,
+          "buys": 1,
+          "wins": 0,
+          "closed": 1,
+          "pnl": -642.2214658819139,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 6.318775927893055,
+          "buys": 1,
+          "wins": 0,
+          "closed": 1,
+          "pnl": -642.2214658819139,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 6.3298130713623255,
+          "buys": 1,
+          "wins": 0,
+          "closed": 1,
+          "pnl": -642.2214658819139,
+          "feedback": 1,
+          "losses": 1
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 6.314458967268915,
+          "buys": 1,
+          "wins": 0,
+          "closed": 1,
+          "pnl": -642.2214658819139,
+          "feedback": 1,
+          "losses": 1
+        }
+      },
+      "2024-03": {
+        "previous": {
+          "samples": 1428,
+          "error": 8.98188157034818,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 8.913830612315861,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 8.98188157034818,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 8.913830612315861,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2024-06": {
+        "previous": {
+          "samples": 1428,
+          "error": 4.100066726201999,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 4.104000334196535,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 4.100066726201999,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 4.104000334196535,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2024-09": {
+        "previous": {
+          "samples": 1428,
+          "error": 5.3242564624820545,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 5.32126344068411,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 5.3242564624820545,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 5.32126344068411,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2024-12": {
+        "previous": {
+          "samples": 1428,
+          "error": 12.455213175303687,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 12.455213175303687,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 12.455213175303687,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 12.455213175303687,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2025-03": {
+        "previous": {
+          "samples": 1428,
+          "error": 12.088146995897546,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 12.061917846102196,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 12.088146995897546,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 12.061917846102196,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2025-06": {
+        "previous": {
+          "samples": 1428,
+          "error": 5.321909183843438,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 5.308713785765635,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 5.321909183843438,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 5.308713785765635,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2025-09": {
+        "previous": {
+          "samples": 1428,
+          "error": 4.0786762608218705,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 4.071370048401459,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 4.0786762608218705,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 4.071370048401459,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2025-12": {
+        "previous": {
+          "samples": 1428,
+          "error": 4.557457505732335,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 4.558916395419242,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 4.557457505732335,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 4.558916395419242,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2026-03": {
+        "previous": {
+          "samples": 1428,
+          "error": 5.303035056240141,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 5.283497286726329,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 5.303035056240141,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 5.283497286726329,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2026-06": {
+        "previous": {
+          "samples": 1428,
+          "error": 5.230590892363258,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 5.224132752831904,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 5.230590892363258,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 5.224132752831904,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2026-09": {
+        "previous": {
+          "samples": 1428,
+          "error": 5.170277951818676,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 5.148198533876863,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 5.170277951818676,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 5.148198533876863,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2026-12": {
+        "previous": {
+          "samples": 1428,
+          "error": 5.265498369855202,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 5.258581802224689,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 5.265498369855202,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 5.258581802224689,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      }
+    }
+  },
+  "additional": {
+    "overall": {
+      "previous": {
+        "samples": 28203,
+        "buys": 13,
+        "wins": 3,
+        "closed": 13,
+        "pnl": 107433.18520249054,
+        "feedback": 0,
+        "losses": 0,
+        "mae": 0.0048404795277262
+      },
+      "corrected": {
+        "samples": 28203,
+        "buys": 13,
+        "wins": 3,
+        "closed": 13,
+        "pnl": 107552.86801643297,
+        "feedback": 0,
+        "losses": 0,
+        "mae": 0.004826420434409708
+      },
+      "baseline": {
+        "samples": 28203,
+        "buys": 16,
+        "wins": 4,
+        "closed": 16,
+        "pnl": 105339.14310989343,
+        "feedback": 16,
+        "losses": 12,
+        "mae": 0.004826485399804792
+      },
+      "recursive": {
+        "samples": 28203,
+        "buys": 13,
+        "wins": 3,
+        "closed": 13,
+        "pnl": 107649.94153083861,
+        "feedback": 13,
+        "losses": 10,
+        "mae": 0.0048204357005301535
+      }
+    },
+    "weeks": {
+      "2022-01": {
+        "previous": {
+          "samples": 1428,
+          "error": 7.1402314254620185,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 7.122819111236282,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 7.1402314254620185,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 7.122819111236282,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2022-04": {
+        "previous": {
+          "samples": 1428,
+          "error": 5.696206583234578,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 5.685784676843449,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 5.696206583234578,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 5.685784676843449,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2022-07": {
+        "previous": {
+          "samples": 1428,
+          "error": 6.5220589378731795,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 6.509327439046521,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 6.5220589378731795,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 6.509327439046521,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2022-10": {
+        "previous": {
+          "samples": 1428,
+          "error": 8.575499389585767,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 8.559712925901088,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 8.575499389585767,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 8.559712925901088,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2023-01": {
+        "previous": {
+          "samples": 1428,
+          "error": 7.332739997598495,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 7.301638155691551,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 7.332739997598495,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 7.301638155691551,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2023-04": {
+        "previous": {
+          "samples": 1428,
+          "error": 4.459630666591126,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 4.443712695164653,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 4.459630666591126,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 4.443712695164653,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2023-07": {
+        "previous": {
+          "samples": 1324,
+          "error": 15.395815712255544,
+          "buys": 10,
+          "wins": 1,
+          "closed": 10,
+          "pnl": 108275.43058014102,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1324,
+          "error": 15.207050295339162,
+          "buys": 10,
+          "wins": 1,
+          "closed": 10,
+          "pnl": 108397.5777305495,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1324,
+          "error": 15.001139322488047,
+          "buys": 13,
+          "wins": 2,
+          "closed": 13,
+          "pnl": 106181.38848754391,
+          "feedback": 13,
+          "losses": 11
+        },
+        "recursive": {
+          "samples": 1324,
+          "error": 15.049482148039925,
+          "buys": 10,
+          "wins": 1,
+          "closed": 10,
+          "pnl": 108494.65124495514,
+          "feedback": 10,
+          "losses": 9
+        }
+      },
+      "2023-10": {
+        "previous": {
+          "samples": 1428,
+          "error": 3.8219798286258695,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 3.808657177821801,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 3.8219798286258695,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 3.808657177821801,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2024-01": {
+        "previous": {
+          "samples": 1428,
+          "error": 6.910468351724537,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 6.907315766013721,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 6.910468351724537,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 6.907315766013721,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2024-04": {
+        "previous": {
+          "samples": 1428,
+          "error": 7.744968300305505,
+          "buys": 2,
+          "wins": 1,
+          "closed": 2,
+          "pnl": -1474.1431905124336,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 7.759994217079056,
+          "buys": 2,
+          "wins": 1,
+          "closed": 2,
+          "pnl": -1474.1431905124336,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 7.744968300305505,
+          "buys": 2,
+          "wins": 1,
+          "closed": 2,
+          "pnl": -1474.1431905124336,
+          "feedback": 2,
+          "losses": 1
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 7.747297098342498,
+          "buys": 2,
+          "wins": 1,
+          "closed": 2,
+          "pnl": -1474.1431905124336,
+          "feedback": 2,
+          "losses": 1
+        }
+      },
+      "2024-07": {
+        "previous": {
+          "samples": 1428,
+          "error": 8.166564116667985,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 8.166324300458383,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 8.166564116667985,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 8.166324300458383,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2024-10": {
+        "previous": {
+          "samples": 1301,
+          "error": 3.013835946137653,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1301,
+          "error": 2.99265729677814,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1301,
+          "error": 3.013835946137653,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1301,
+          "error": 2.99265729677814,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2025-01": {
+        "previous": {
+          "samples": 1428,
+          "error": 8.4219467560393,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 8.34601925795733,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 8.4219467560393,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 8.34601925795733,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2025-04": {
+        "previous": {
+          "samples": 1428,
+          "error": 9.144417384741361,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 9.15966907988673,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 9.144417384741361,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 9.15966907988673,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2025-07": {
+        "previous": {
+          "samples": 1428,
+          "error": 9.706468521393921,
+          "buys": 1,
+          "wins": 1,
+          "closed": 1,
+          "pnl": 631.8978128619492,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 9.712145715733197,
+          "buys": 1,
+          "wins": 1,
+          "closed": 1,
+          "pnl": 629.433476395905,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 9.706468521393923,
+          "buys": 1,
+          "wins": 1,
+          "closed": 1,
+          "pnl": 631.8978128619492,
+          "feedback": 1,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 9.713623532163894,
+          "buys": 1,
+          "wins": 1,
+          "closed": 1,
+          "pnl": 629.433476395905,
+          "feedback": 1,
+          "losses": 0
+        }
+      },
+      "2025-10": {
+        "previous": {
+          "samples": 1428,
+          "error": 8.300211793880147,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 8.297455221767752,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 8.300211793880147,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 8.297455221767752,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2026-01": {
+        "previous": {
+          "samples": 1428,
+          "error": 4.894649182098611,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 4.888944821438529,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 4.894649182098611,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 4.888944821438529,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2026-04": {
+        "previous": {
+          "samples": 1302,
+          "error": 2.953619660454619,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1302,
+          "error": 2.9525948473821693,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1302,
+          "error": 2.953619660454619,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1302,
+          "error": 2.9525948473821693,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2026-07": {
+        "previous": {
+          "samples": 1428,
+          "error": 3.7755357234668283,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 3.759442356616407,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 3.7755357234668283,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 3.759442356616407,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2026-10": {
+        "previous": {
+          "samples": 1428,
+          "error": 4.539195842324995,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 4.538270153501096,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 4.539195842324995,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 4.538270153501096,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      }
+    }
+  },
+  "holdout": {
+    "overall": {
+      "previous": {
+        "samples": 28476,
+        "buys": 9,
+        "wins": 1,
+        "closed": 9,
+        "pnl": -7989.04876264371,
+        "feedback": 0,
+        "losses": 0,
+        "mae": 0.0051463300488237326
+      },
+      "corrected": {
+        "samples": 28476,
+        "buys": 9,
+        "wins": 1,
+        "closed": 9,
+        "pnl": -7986.176203949377,
+        "feedback": 0,
+        "losses": 0,
+        "mae": 0.005138843278215227
+      },
+      "baseline": {
+        "samples": 28476,
+        "buys": 9,
+        "wins": 1,
+        "closed": 9,
+        "pnl": -7989.04876264371,
+        "feedback": 9,
+        "losses": 8,
+        "mae": 0.005146292260563703
+      },
+      "recursive": {
+        "samples": 28476,
+        "buys": 9,
+        "wins": 1,
+        "closed": 9,
+        "pnl": -7986.176203949377,
+        "feedback": 9,
+        "losses": 8,
+        "mae": 0.0051385659848679635
+      }
+    },
+    "weeks": {
+      "2022-02": {
+        "previous": {
+          "samples": 1344,
+          "error": 10.61788416790801,
+          "buys": 2,
+          "wins": 1,
+          "closed": 2,
+          "pnl": -646.359597209841,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1344,
+          "error": 10.616949052406706,
+          "buys": 2,
+          "wins": 1,
+          "closed": 2,
+          "pnl": -646.359597209841,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1344,
+          "error": 10.616808109415418,
+          "buys": 2,
+          "wins": 1,
+          "closed": 2,
+          "pnl": -646.359597209841,
+          "feedback": 2,
+          "losses": 1
+        },
+        "recursive": {
+          "samples": 1344,
+          "error": 10.611712983447786,
+          "buys": 2,
+          "wins": 1,
+          "closed": 2,
+          "pnl": -646.359597209841,
+          "feedback": 2,
+          "losses": 1
+        }
+      },
+      "2022-05": {
+        "previous": {
+          "samples": 1428,
+          "error": 15.871475397884577,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 15.871475397884577,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 15.871475397884577,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 15.871475397884577,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2022-08": {
+        "previous": {
+          "samples": 1428,
+          "error": 4.4204355044491574,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 4.385270576383752,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 4.4204355044491574,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 4.385270576383752,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2022-11": {
+        "previous": {
+          "samples": 1428,
+          "error": 13.168117618460242,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 13.16156511074578,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 13.168117618460242,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 13.16156511074578,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2023-02": {
+        "previous": {
+          "samples": 1428,
+          "error": 4.5653882096031,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 4.556533915073447,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 4.5653882096031,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 4.556533915073447,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2023-05": {
+        "previous": {
+          "samples": 1428,
+          "error": 5.134057644263144,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 5.10064717729609,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 5.134057644263144,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 5.10064717729609,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2023-08": {
+        "previous": {
+          "samples": 1428,
+          "error": 3.5206478044685308,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 3.509445634029763,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 3.5206478044685308,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 3.509445634029763,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2023-11": {
+        "previous": {
+          "samples": 1428,
+          "error": 7.215738611987144,
+          "buys": 3,
+          "wins": 0,
+          "closed": 3,
+          "pnl": -4914.05495548062,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 7.1937420439527795,
+          "buys": 3,
+          "wins": 0,
+          "closed": 3,
+          "pnl": -4914.05495548062,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 7.215738611987144,
+          "buys": 3,
+          "wins": 0,
+          "closed": 3,
+          "pnl": -4914.05495548062,
+          "feedback": 3,
+          "losses": 3
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 7.192771826374711,
+          "buys": 3,
+          "wins": 0,
+          "closed": 3,
+          "pnl": -4914.05495548062,
+          "feedback": 3,
+          "losses": 3
+        }
+      },
+      "2024-02": {
+        "previous": {
+          "samples": 1428,
+          "error": 3.6259528691952707,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 3.621914496645941,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 3.6259528691952707,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 3.621914496645941,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2024-05": {
+        "previous": {
+          "samples": 1428,
+          "error": 3.858092546660316,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 3.829279970879673,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 3.858092546660316,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 3.829279970879673,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2024-08": {
+        "previous": {
+          "samples": 1428,
+          "error": 6.883674610743862,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 6.884835322686416,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 6.883674610743862,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 6.884835322686416,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2024-11": {
+        "previous": {
+          "samples": 1428,
+          "error": 14.28181848069843,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 14.271027297128814,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 14.28181848069843,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 14.271027297128814,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2025-02": {
+        "previous": {
+          "samples": 1428,
+          "error": 8.590993012069749,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 8.600299479924702,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 8.590993012069749,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 8.600299479924702,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2025-05": {
+        "previous": {
+          "samples": 1428,
+          "error": 8.008829296727377,
+          "buys": 2,
+          "wins": 0,
+          "closed": 2,
+          "pnl": -1442.888842748478,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 7.98560169078646,
+          "buys": 2,
+          "wins": 0,
+          "closed": 2,
+          "pnl": -1442.888842748478,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 8.008829296727377,
+          "buys": 2,
+          "wins": 0,
+          "closed": 2,
+          "pnl": -1442.888842748478,
+          "feedback": 2,
+          "losses": 2
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 7.9878204049006625,
+          "buys": 2,
+          "wins": 0,
+          "closed": 2,
+          "pnl": -1442.888842748478,
+          "feedback": 2,
+          "losses": 2
+        }
+      },
+      "2025-08": {
+        "previous": {
+          "samples": 1428,
+          "error": 6.250167544546637,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 6.2114723283796,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 6.250167544546637,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 6.2114723283796,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2025-11": {
+        "previous": {
+          "samples": 1428,
+          "error": 8.428368730711203,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 8.437889321337556,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 8.428368730711203,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 8.437889321337556,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2026-02": {
+        "previous": {
+          "samples": 1428,
+          "error": 7.208028740989473,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 7.19999418416632,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 7.208028740989473,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 7.19999418416632,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2026-05": {
+        "previous": {
+          "samples": 1428,
+          "error": 4.930960054527641,
+          "buys": 2,
+          "wins": 0,
+          "closed": 2,
+          "pnl": -985.7453672047704,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 4.92052280086158,
+          "buys": 2,
+          "wins": 0,
+          "closed": 2,
+          "pnl": -982.8728085104376,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 4.930960054527641,
+          "buys": 2,
+          "wins": 0,
+          "closed": 2,
+          "pnl": -985.7453672047704,
+          "feedback": 2,
+          "losses": 2
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 4.916614167927687,
+          "buys": 2,
+          "wins": 0,
+          "closed": 2,
+          "pnl": -982.8728085104376,
+          "feedback": 2,
+          "losses": 2
+        }
+      },
+      "2026-08": {
+        "previous": {
+          "samples": 1428,
+          "error": 3.188036721164904,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 3.1890762134939035,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 3.188036721164904,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 3.1890762134939035,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      },
+      "2026-11": {
+        "previous": {
+          "samples": 1428,
+          "error": 6.778226903245837,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "corrected": {
+          "samples": 1428,
+          "error": 6.786159176392933,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "baseline": {
+          "samples": 1428,
+          "error": 6.778226903245837,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        },
+        "recursive": {
+          "samples": 1428,
+          "error": 6.786159176392933,
+          "buys": 0,
+          "wins": 0,
+          "closed": 0,
+          "pnl": 0.0,
+          "feedback": 0,
+          "losses": 0
+        }
+      }
+    }
+  }
+}

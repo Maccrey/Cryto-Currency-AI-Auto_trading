@@ -4,11 +4,11 @@
 
 ## 다른 환경에 적용할 때 전달할 요청
 
-첨부한 `model.json`의 단일 신경망을 아래 규격에 맞춰 내 프로젝트에서 실행할 수 있도록 구현해 주세요. v5는 한 신경망의 은닉층을 공유해 1시간 뒤 가격과 비용 차감 후 매매 수익률을 각각 예측합니다. 현재가와 예측 금액을 함께 표시하고, 검증을 통과하기 전에는 주문을 보내지 마세요. 모델 파일은 데이터로만 읽고 API 키, 비밀번호나 거래 권한을 요구하지 마세요.
+첨부한 `model.json`의 단일 신경망을 아래 규격에 맞춰 내 프로젝트에서 실행할 수 있도록 구현해 주세요. v5와 v6는 한 신경망의 은닉층을 공유해 1시간 뒤 가격과 비용 차감 후 매매 수익률을 각각 예측합니다. 현재가와 예측 금액을 함께 표시하고, 검증을 통과하기 전에는 주문을 보내지 마세요. 모델 파일은 데이터로만 읽고 API 키, 비밀번호나 거래 권한을 요구하지 마세요.
 
-1. `format=orbit-net-1`, `version=net-1h-v5`, `market`, 입력 순서와 배열 모양을 확인하세요. 잘못된 파일, 다른 거래쌍, 유효하지 않은 숫자와 미래 시각은 거부하세요. `cutoff`는 학습 데이터의 배타적 종료 시각이며 `created`는 학습 완료 시각입니다. 둘 다 UTC 유닉스 초입니다.
+1. `format=orbit-net-1`, `version=net-1h-v6`, `market`, 입력 순서와 배열 모양을 확인하세요. 잘못된 파일, 다른 거래쌍, 유효하지 않은 숫자와 미래 시각은 거부하세요. `cutoff`는 학습 데이터의 배타적 종료 시각이며 `created`는 학습 완료 시각입니다. 둘 다 UTC 유닉스 초입니다.
 2. 300초 경계 직전까지 완성된 5분봉 48개를 과거부터 순서대로 사용하세요. 실시간은 관측한 체결가의 시가·최고가·최저가·종가와 원화 누적 거래대금 증가분의 합으로 봉을 만듭니다. 최초 과거 수집분은 1분봉 종가와 원화 거래대금을 **해당 분이 끝난 시각**에 관측한 것으로 처리합니다. 코인 수량을 거래대금으로 쓰지 마세요. 각 5분 구간은 시작 이상, 종료 미만입니다. 구간 양 끝과 관측 간격에 60초를 넘는 공백이 있으면 예측을 보류하세요.
-3. 아래 순서대로 14개 입력을 만들고 저장된 평균과 표준편차로 정규화하세요. 모델을 그대로 옮길 때 새 데이터로 정규화 계수를 다시 추정하지 마세요. 16개 은닉 노드와 출력층을 계산한 뒤 100으로 나누세요. 아래 돌파 조건에서만 `breakout_adjustment`를 수익률 비율 그대로 한 번 더합니다. 그 외 구간에서는 가격이 그대로일 때의 순수익률 `neutral`을 기준으로 `forecast_scale`을 적용합니다. 0.01은 1%입니다.
+3. 아래 순서대로 14개 입력을 만들고 저장된 평균과 표준편차로 정규화하세요. 모델을 그대로 옮길 때 새 데이터로 정규화 계수를 다시 추정하지 마세요. 16개 은닉 노드와 출력층을 계산한 뒤 100으로 나누세요. 아래 돌파 조건에서만 `breakout_adjustment`를 수익률 비율 그대로 한 번 더합니다. 그 외 구간에서는 가격이 그대로일 때의 순수익률 `neutral`을 기준으로 `forecast_scale`을 적용합니다. 0.01은 1%입니다. v6에서는 돌파가 없고 순수익률 추정치가 0 이하일 때만 15분 등락과 상대 거래대금에 맞는 `trust` 계수로 중립값과의 차이를 줄이세요. 1시간 가격 출력에는 이 계수를 적용하지 않습니다.
 4. 매매 출력은 1시간 이내 손절과 비용을 반영합니다. 가격 출력은 예측 당시 가격에서 정확히 1시간 뒤 첫 관측가까지의 로그 변화를 학습합니다. 목표 시각에서 15초 안에 시세가 없으면 채점에서 제외합니다. 가격 출력에는 손절이나 비용을 적용하지 마세요. 각 봉의 6번째 값은 코인 수량입니다. UTC 일중 누적 수량 차이 또는 과거 1분봉 거래량을 합산하고, 수량 기록이 없으면 각 관측의 원화 거래대금을 그 시점 가격으로 나눠 합산하세요. 5분봉 종가만 이용한 수량 추정은 원본과 결과가 달라질 수 있습니다.
 5. 아래 코드를 기준으로 영벡터와 동일한 봉 표본에 대한 예측 결과를 비교하는 자동 테스트를 작성하세요. 학습 기준 시각에서 5분이 지나기 전이나 2시간이 지난 뒤에는 Orbit의 신규 매수 판단에 사용하지 않습니다. 과거 파일은 오프라인 검증에 사용하세요. 데이터 누수를 피하려면 학습 이후 시세로 순차 검증하고 기존 결과와 차이를 보고하세요.
 
@@ -26,7 +26,7 @@ PRICE_FEATURES = ["gap", "upper_wick", "lower_wick", "return_30m", "acceleration
 
 def read_model(path, market):
     m = json.loads(Path(path).read_text(encoding="utf-8"))
-    if m["version"] not in ("net-1h-v4", "net-1h-v5"):
+    if m["version"] not in ("net-1h-v4", "net-1h-v5", "net-1h-v6"):
         raise ValueError("incompatible version")
     if (m["format"], m["market"], m["step"], m["lookback"], m["horizon"]) != (
         "orbit-net-1", market, 300, 48, 3600
@@ -34,13 +34,17 @@ def read_model(path, market):
         raise ValueError("incompatible model")
     shapes = dict(mean=(14,), scale=(14,), weights=(14, 16), bias=(16,), output=(16,), intercept=())
     shapes.update(breakout_adjustment=(), forecast_scale=(), neutral=())
-    if m["version"] == "net-1h-v5":
+    if m["version"] in ("net-1h-v5", "net-1h-v6"):
         if m["price_features"] != PRICE_FEATURES:
             raise ValueError("wrong price input order")
         shapes["price_head"] = (3, 28)
+    if m["version"] == "net-1h-v6":
+        shapes["trust"] = (4,)
     params = {k: np.asarray(m["network"][k], dtype=float) for k in shapes}
     if any(p.shape != shapes[k] or not np.isfinite(p).all() for k, p in params.items()):
         raise ValueError("invalid tensor")
+    if "trust" in params and np.any((params["trust"] < .5) | (params["trust"] > 1.)):
+        raise ValueError("invalid trust")
     if np.any(params["scale"] <= 0):
         raise ValueError("invalid scale")
     if not 0 <= params["breakout_adjustment"] <= min(.01, m["assumptions"]["stop"]):
@@ -83,7 +87,11 @@ def predict(p, x):
     width = (x[9] - x[8]) / ((1 + x[8]) * (1 + x[9]))
     if x[8] > 0 and x[9] >= x[8] and x[10] > 0 and body > 0 and body + 1e-12 >= .5 * width:
         return net + float(p["breakout_adjustment"])
-    return float(p["neutral"] + p["forecast_scale"] * (net - p["neutral"]))
+    net = float(p["neutral"] + p["forecast_scale"] * (net - p["neutral"]))
+    if "trust" in p and net <= 0:
+        key = int(x[1] > 0) + 2 * int(x[10] > 0)
+        net += (p["trust"][key] - 1.) * (net - p["neutral"])
+    return float(net)
 
 def price_inputs(bars, spot):
     o, h, l, c, v, q = np.asarray(bars, dtype=float).T
@@ -125,7 +133,7 @@ def estimate(m, p, bars, price):
 
 호출 예시는 `m, p = read_model("model.json", "KRW-XRP")`, `net, won = estimate(m, p, bars, price)`입니다. 거래쌍 코드는 대상에 맞게 바꾸세요. `price`는 판단 시점의 현재가입니다.
 
-v5에는 시가·고가·저가·종가·원화 거래대금·코인 수량 순서의 봉 48개와 양수인 현재가를 전달하세요. 가격 출력은 직전 종가와 5분 거래량 가중평균가에 대한 보정과 학습된 잔차의 합입니다. 가중치에는 과거 검증으로 정한 보정 계수가 이미 포함됩니다. 대시보드는 반올림 전 가격을 표시하고 원 단위로 적중을 채점합니다. v4는 기존 순수익률에서 가격을 환산합니다.
+v5와 v6에는 시가·고가·저가·종가·원화 거래대금·코인 수량 순서의 봉 48개와 양수인 현재가를 전달하세요. 가격 출력은 직전 종가와 5분 거래량 가중평균가에 대한 보정과 학습된 잔차의 합입니다. 가중치에는 과거 검증으로 정한 보정 계수가 이미 포함됩니다. 대시보드는 반올림 전 가격을 표시하고 원 단위로 적중을 채점합니다. v4는 기존 순수익률에서 가격을 환산합니다.
 
 데모에서는 로컬에서 측정한 예측 오차를 매수 기준에 더하고, 예상 순수익률이 2%를 넘으면 주문 비중을 줄입니다. 파일을 가져온 환경의 검증 이력과 설정에 따라 매매 판단은 달라질 수 있습니다.
 

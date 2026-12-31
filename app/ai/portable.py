@@ -13,7 +13,7 @@ import zlib
 import numpy as np
 
 from app.ai.data import STEP, HORIZON, LOOKBACK
-from app.ai.model import LEGACY_VERSION, Network, PREVIOUS_VERSION, SUPPORTED, VERSION
+from app.ai.model import DIRECT_VERSION, LEGACY_VERSION, Network, PREVIOUS_VERSION, SUPPORTED, VERSION
 from app.ai.price import PRICE_FEATURES, readout
 
 MAX_FILE = 128 * 1024
@@ -40,6 +40,8 @@ def dump_model(model, market, limits, cutoff, created):
     if model.price_head is None:
         obj["version"] = PREVIOUS_VERSION
     else:
+        if model.trust is None:
+            obj["version"] = DIRECT_VERSION
         obj["price_features"] = list(PRICE_FEATURES)
         obj["zero_price_move"] = float(readout(model.price_head, model.activations(np.zeros(14))[1],
                                                np.zeros(len(PRICE_FEATURES))))
@@ -90,6 +92,8 @@ def load_model(data, market, limits):
         if obj["version"] != LEGACY_VERSION:
             required.update(("breakout_adjustment", "forecast_scale", "neutral"))
         if obj["version"] == VERSION:
+            required.add("trust")
+        if obj["version"] in (DIRECT_VERSION, VERSION):
             required.add("price_head")
             if obj.get("price_features") != list(PRICE_FEATURES) or type(obj.get("zero_price_move")) not in (int, float):
                 raise ValueError
@@ -102,7 +106,8 @@ def load_model(data, market, limits):
                 raise ValueError
         model = Network.loads(json.dumps(fields, allow_nan=False))
         if (model.breakout_adjustment > limits.stop or np.min(model.scale) < 1e-12
-                or (model.forecast_scale != 1. and not math.isclose(model.neutral, limits.factor - 1))
+                or ((model.forecast_scale != 1. or model.trust is not None)
+                    and not math.isclose(model.neutral, limits.factor - 1))
                 or any(np.max(np.abs(a)) > 1e6 for a in vars(model).values() if a is not None)
                 or not math.isclose(float(model.predict(np.zeros(14))), obj["zero_prediction"], abs_tol=1e-12)):
             raise ValueError

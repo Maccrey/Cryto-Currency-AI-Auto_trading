@@ -142,7 +142,8 @@ def rally_counts(op, bought, held):
     return dict(events=len(starts), entered=observed(bought), exposed=observed(held))
 
 
-def replay(bars, forecasts, limits=LIMITS, *, margins=None, worst_stop=False, prior_close=False):
+def replay(bars, forecasts, limits=LIMITS, *, margins=None, worst_stop=False, prior_close=False,
+           fill_log=None):
     """Continuous demo ledger. Each decision sees at most the new bar's open.
 
     An opening gap is filled at the open. If the low subsequently touches
@@ -174,6 +175,8 @@ def replay(bars, forecasts, limits=LIMITS, *, margins=None, worst_stop=False, pr
             if not account.qty:
                 blocked[decision.reason] = blocked.get(decision.reason, 0) + 1
             return
+        if fill_log is not None:
+            fill_log.append(trade)
         fees += trade[4]
         impact = limits.drag if decision.side == "buy" else -limits.drag
         drag += trade[2] * trade[3] * limits.drag / (1 + impact)

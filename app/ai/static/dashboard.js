@@ -780,10 +780,64 @@ function indicatorReview(d) {
   );
   set('bandAdjustment', '예상 범위 · ' + status(review.band, '변동 폭 조정'));
 }
+function reflectionReview(d) {
+  const skipped = d.decision_review.skipped;
+  $('skippedReview').hidden = !skipped?.evaluated;
+  if (skipped?.evaluated) {
+    set(
+      'skippedReview',
+      `기준 미달 후 1시간이 지난 ${skipped.evaluated}회 중 ${skipped.positive}회는 비용을 빼도 상승했습니다. ` +
+        '겹치는 구간이 있으며 손절과 분할 매도는 반영하지 않았습니다.',
+    );
+  }
+  const review = d.loss_review;
+  $('reflectionReview').hidden = !review;
+  if (!review) return;
+  const last = review.last,
+    learning = d.report?.reflection;
+  set('lossSummary', `최근 7일 데모 복기 · 청산 ${review.closed}건 · 손실 ${review.losses}건`);
+  $('lostTrade').hidden = !last;
+  if (last) {
+    const reason = { stop: '손절', model: '모델 판단', time: '보유 시간 만료' }[last.reason] || '청산';
+    const hour = last.pending ? '채점 대기' : last.hour == null ? '시세 누락' : percent(last.hour, 3);
+    set(
+      'lostTrade',
+      `${stamp(last.closed, 'full')} ${reason} · 매수 시 예상 ${percent(last.predicted, 3)} → ` +
+        `확정 ${percent(last.net, 3)} (${number(last.pnl)}원, 매도 ${last.parts}회)` +
+        (last.costs_only ? ' · 거래 비용으로 손실' : '') +
+        ` · 1시간 보유 가정 ${hour}` +
+        (last.closed >= d.cutoff ? ' · 재학습 대기' : ''),
+    );
+  }
+  const result = learning?.samples
+    ? ` · 과거 검증 ${number(learning.samples)}건 · 순수익률 평균 절대오차 ` +
+      `${number(100 * learning.before, 4)} → ${number(100 * learning.after, 4)}%p`
+    : '';
+  set(
+    'reflectionPerformance',
+    learning
+      ? `손실 학습 ${learning.losses}건 · 현재 보정 적용 ${learning.active.filter(Boolean).length}/4개 조건` +
+          result
+      : '첫 복기 학습 결과를 기다립니다.',
+  );
+  const sent = d.telegram?.last_sent,
+    failed = d.telegram?.last_failed;
+  set(
+    'telegramStatus',
+    !d.telegram
+      ? '텔레그램 미설정'
+      : failed > (sent || 0)
+        ? '텔레그램 전송 실패 · ' + stamp(failed, 'full')
+        : sent
+          ? '텔레그램 전송 확인 · ' + stamp(sent, 'full')
+          : '텔레그램 알림 대기 중',
+  );
+}
 function decisionReview(d) {
   const r = d.decision_review;
   $('decisionReview').hidden = !r;
   if (!r) return;
+  reflectionReview(d);
   indicatorReview(d);
   patternReview(d.pattern_trial, d.report?.pattern_effect);
   const best = r.best,
