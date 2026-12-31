@@ -497,9 +497,23 @@ h2 svg {
   margin: 4px 0 0;
 }
 #reviewWindow,
+#indicatorReview small,
 #breakoutNote {
   color: #a2b1ce;
   font-size: 11px;
+}
+.indicator-values {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  gap: 6px;
+  margin: 8px 0;
+  font-size: 11px;
+}
+.indicator-values b {
+  display: block;
+  color: #d2ccff;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 #holdReasons,
 .review-heading {

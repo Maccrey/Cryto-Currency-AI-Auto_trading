@@ -26,6 +26,12 @@ test('Decision history distinguishes missed breakouts from demo fills', async (t
     d.entry_buffer = 0.003;
     d.required_move = 0.00802;
     d.report = { ...d.report, breakout: { samples: 14, wins: 2, adjustment: 0 } };
+    d.indicators = [58.21, 0.00312, 19.32];
+    d.report.entry = { buffer: 0.002 };
+    d.report.indicators = {
+      entry: { active: true, samples: 900 },
+      band: { active: false, samples: 812 },
+    };
     d.report.entry_comparison = {
       days: 5,
       previous_net: -0.00015,
@@ -82,6 +88,11 @@ test('Decision history distinguishes missed breakouts from demo fills', async (t
     '+0.320% / 당시 기준 +0.380%',
     '설정 기준 +0.080%에 예측 오차 0.300%p',
     '예상 순수익률 +0.380% 초과',
+    'RSI 58.2',
+    'ATR 0.312%',
+    'ADX 19.3',
+    '매수 기준 · 0.100%p 추가 · 검증 900건',
+    '예상 범위 · 기본값 유지 · 검증 812건',
     '최근 5일 과거 모의 검증 · 기존 -0.0150% (매수 2회) → 새 기준 -0.0050% (매수 1회)',
     '오차 가산 없이 매수한 1회 포함',
     '연복리 10% 검증 · 1,215개 조합 중 0개 통과',

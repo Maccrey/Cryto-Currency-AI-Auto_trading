@@ -6,6 +6,7 @@ from numpy.lib.stride_tricks import sliding_window_view
 
 from app.ai.data import HORIZON, LOOKBACK, STEP
 from app.ai.forecasts import GRACE
+from app.ai.indicators import indicators
 
 
 PRICE_FEATURES = ("gap", "upper_wick", "lower_wick", "return_30m", "acceleration_15m",
@@ -122,6 +123,8 @@ class PriceStudy:
         # Each input slice ends at t, not at the end of the entry candle.
         bars = candles(w, db)
         history = sliding_window_view(bars, LOOKBACK, axis=0).swapaxes(1, 2)
+        self.indicators = np.full((len(w.valid), 3), np.nan)
+        self.indicators[idx] = indicators(history[idx-LOOKBACK])
         self.extra[idx] = inputs(history[idx-LOOKBACK], self.base[idx])
         due = ts[w.starts[idx]] + HORIZON
         future = np.searchsorted(ts, due)

@@ -94,6 +94,7 @@ def summary(db, source, now, cutoff):
     points = []
     hits = misses = missing = pending = absolute = 0
     direct = repeated = 0
+    intervals = inside = inside_fixed = 0
     model_error = base_error = 0.
     for issued, estimate, actual, *rest in rows:
         detail = rest[0] if rest else None
@@ -112,6 +113,12 @@ def summary(db, source, now, cutoff):
                 repeated += int(estimate == won(detail["base"]))
                 model_error += abs(detail["raw"] - actual)
                 base_error += abs(detail["base"] - actual)
+                # Score only widths actually recorded at issue, before rounding.
+                if detail.get("base_error80") is not None and detail.get("error80") is not None:
+                    deviation = abs(math.log(actual / detail["raw"]))
+                    intervals += 1
+                    inside += int(deviation <= detail["error80"])
+                    inside_fixed += int(deviation <= detail["base_error80"])
             actual = won(actual)
             error = abs(estimate - actual)
             absolute += error
@@ -125,4 +132,5 @@ def summary(db, source, now, cutoff):
                       baseline_mae=base_error/direct if direct else None)
     return dict(source=source, cutoff=cutoff, hits=hits, misses=misses, pending=pending, missing=missing,
                 accuracy=hits / scored if scored else None, mae=absolute / scored if scored else None,
-                comparison=comparison, points=points)
+                comparison=comparison, points=points,
+                intervals=dict(count=intervals, inside=inside, fixed=inside_fixed))

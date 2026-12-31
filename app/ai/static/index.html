@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#090d17" />
     <title>Orbit · AI 트레이더</title>
     <link rel="icon" type="image/svg+xml" href="/assets/orbit.svg" />
-    <link rel="stylesheet" href="/assets/style.css?v=hour-price" />
+    <link rel="stylesheet" href="/assets/style.css?v=indicators" />
     <script defer src="/assets/network.js"></script>
-    <script defer src="/assets/dashboard.js?v=hour-price"></script>
+    <script defer src="/assets/dashboard.js?v=indicators"></script>
   </head>
   <body>
     <header>
@@ -109,6 +109,7 @@
             <summary><span id="priceMove"></span> <span id="priceComparison"></span></summary>
             <p id="priceFeatures"></p>
             <p id="priceRange"></p>
+            <p id="rangeResults"></p>
             <p id="priceSample"></p>
           </details>
         </div>
@@ -180,6 +181,17 @@
             <p id="entryRule"></p>
             <p id="moveRequired"></p>
             <p id="entryComparison" hidden></p>
+            <div id="indicatorReview" hidden>
+              <div class="review-heading">보조지표 · 5분봉 14기간</div>
+              <div class="indicator-values">
+                <div>상대강도 <b id="rsiValue"></b></div>
+                <div>평균 변동폭 <b id="atrValue"></b></div>
+                <div>추세 강도 <b id="adxValue"></b></div>
+              </div>
+              <p id="riskAdjustment"></p>
+              <p id="bandAdjustment"></p>
+              <small>직전 4시간의 완성된 봉으로 계산합니다. 오차 추정이 개선될 때만 반영합니다.</small>
+            </div>
             <div id="patternTrial" hidden>
               <div class="review-heading" id="patternTarget"></div>
               <p id="patternName"></p>

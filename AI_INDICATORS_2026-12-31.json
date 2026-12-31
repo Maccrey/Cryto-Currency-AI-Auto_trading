@@ -1,0 +1,1322 @@
+{
+  "original": {
+    "entry": {
+      "samples": 22320,
+      "fixed_loss": 3.288545777125803e-05,
+      "applied_loss": 3.1860475056011107e-05,
+      "improvement": 0.031168266605148487,
+      "weeks_better": 14
+    },
+    "band": {
+      "samples": 22320,
+      "fixed_loss": 0.0016656244592867344,
+      "applied_loss": 0.0015873758374936402,
+      "improvement": 0.046978549910705825,
+      "weeks_better": 13,
+      "coverage": 0.7944892473118279,
+      "fixed_coverage": 0.7994175627240143
+    },
+    "weeks": {
+      "2022-03": {
+        "entry": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.06972474479399227,
+          "fixed_loss": 5.257441202250321e-05,
+          "candidate_loss": 4.8908674561539974e-05,
+          "applied_loss": 5.186368411599641e-05
+        },
+        "band": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.062124117282821856,
+          "fixed_loss": 0.0022251229578728344,
+          "candidate_loss": 0.002086889158269243,
+          "applied_loss": 0.002204501332563899,
+          "coverage": 0.7948028673835126,
+          "fixed_coverage": 0.8136200716845878
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2022-06": {
+        "entry": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.11633280877531227,
+          "fixed_loss": 4.7404388270705716e-05,
+          "candidate_loss": 4.188970263489905e-05,
+          "applied_loss": 4.232377897262933e-05
+        },
+        "band": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.08942590770332415,
+          "fixed_loss": 0.0033503317790734306,
+          "candidate_loss": 0.0030507253186224962,
+          "applied_loss": 0.003077862750110384,
+          "coverage": 0.6586021505376344,
+          "fixed_coverage": 0.6191756272401434
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2022-09": {
+        "entry": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.0691427402268815,
+          "fixed_loss": 7.846001141073004e-06,
+          "candidate_loss": 7.303507122355977e-06,
+          "applied_loss": 7.647048072693167e-06
+        },
+        "band": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.026782712046490187,
+          "fixed_loss": 0.0010016011740050556,
+          "candidate_loss": 0.0009747755781762517,
+          "applied_loss": 0.0009975781958160082,
+          "coverage": 0.8306451612903226,
+          "fixed_coverage": 0.8369175627240143
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2022-12": {
+        "entry": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.11303380519442907,
+          "fixed_loss": 9.657215973210615e-06,
+          "candidate_loss": 8.565624104174197e-06,
+          "applied_loss": 8.604929352716194e-06
+        },
+        "band": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.07857366181053371,
+          "fixed_loss": 0.0010868320650449202,
+          "candidate_loss": 0.0010014356899212366,
+          "applied_loss": 0.0010060106648438973,
+          "coverage": 0.7043010752688172,
+          "fixed_coverage": 0.6630824372759857
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2023-03": {
+        "entry": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.07769031235780044,
+          "fixed_loss": 2.328956188679644e-05,
+          "candidate_loss": 2.14801885491349e-05,
+          "applied_loss": 2.1965197075332908e-05
+        },
+        "band": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.04446586890916582,
+          "fixed_loss": 0.001575691104521781,
+          "candidate_loss": 0.0015056266304267767,
+          "applied_loss": 0.001534916589680967,
+          "coverage": 0.8449820788530465,
+          "fixed_coverage": 0.8333333333333334
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2023-06": {
+        "entry": {
+          "samples": 1116,
+          "active": false,
+          "improvement": -0.013729755337926974,
+          "fixed_loss": 3.246245505853318e-05,
+          "candidate_loss": 3.290815662415529e-05,
+          "applied_loss": 3.246245505853318e-05
+        },
+        "band": {
+          "samples": 1116,
+          "active": false,
+          "improvement": 0.002692475164759678,
+          "fixed_loss": 0.0019624717977213667,
+          "candidate_loss": 0.0019571878911444607,
+          "applied_loss": 0.0019624717977213667,
+          "coverage": 0.8216845878136201,
+          "fixed_coverage": 0.8216845878136201
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2023-09": {
+        "entry": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.049614634427209814,
+          "fixed_loss": 1.0336954914967309e-05,
+          "candidate_loss": 9.824090675770657e-06,
+          "applied_loss": 1.0362973632554847e-05
+        },
+        "band": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.039824673634703545,
+          "fixed_loss": 0.0010187493399806515,
+          "candidate_loss": 0.0009781779800003523,
+          "applied_loss": 0.001019978459229726,
+          "coverage": 0.7105734767025089,
+          "fixed_coverage": 0.7231182795698925
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2023-12": {
+        "entry": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.0175380722388786,
+          "fixed_loss": 1.2119958466711912e-05,
+          "candidate_loss": 1.1907397759590511e-05,
+          "applied_loss": 1.216505716511458e-05
+        },
+        "band": {
+          "samples": 1116,
+          "active": false,
+          "improvement": -0.008093383045004066,
+          "fixed_loss": 0.001325782090101874,
+          "candidate_loss": 0.0013365121523912745,
+          "applied_loss": 0.001325782090101874,
+          "coverage": 0.807347670250896,
+          "fixed_coverage": 0.807347670250896
+        },
+        "fixed": {
+          "buys": 1,
+          "closed": 1,
+          "wins": 0,
+          "net": -6.42221465881887e-05
+        },
+        "applied": {
+          "buys": 1,
+          "closed": 1,
+          "wins": 0,
+          "net": -6.42221465881887e-05
+        }
+      },
+      "2024-03": {
+        "entry": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.011574260566921235,
+          "fixed_loss": 0.00018664814221838462,
+          "candidate_loss": 0.00018448782798601726,
+          "applied_loss": 0.00018639816440842283
+        },
+        "band": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.05066307983422624,
+          "fixed_loss": 0.0032840874309154125,
+          "candidate_loss": 0.003117705447220366,
+          "applied_loss": 0.0031710068853675424,
+          "coverage": 0.7016129032258065,
+          "fixed_coverage": 0.7060931899641577
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2024-06": {
+        "entry": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.017802760028196807,
+          "fixed_loss": 8.997067057558698e-06,
+          "candidate_loss": 8.836894431775386e-06,
+          "applied_loss": 9.081774229608435e-06
+        },
+        "band": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.012394066003504567,
+          "fixed_loss": 0.0008893439910844696,
+          "candidate_loss": 0.0008783214029591485,
+          "applied_loss": 0.0008915036332775567,
+          "coverage": 0.7517921146953405,
+          "fixed_coverage": 0.7598566308243727
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2024-09": {
+        "entry": {
+          "samples": 1116,
+          "active": false,
+          "improvement": 0.00042051732944248243,
+          "fixed_loss": 5.016640532374897e-05,
+          "candidate_loss": 5.0145309480954496e-05,
+          "applied_loss": 5.016640532374897e-05
+        },
+        "band": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.011476565260036042,
+          "fixed_loss": 0.0016524650079143741,
+          "candidate_loss": 0.0016335003854111188,
+          "applied_loss": 0.0016527557820774812,
+          "coverage": 0.7347670250896058,
+          "fixed_coverage": 0.7347670250896058
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2024-12": {
+        "entry": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.04941813248500837,
+          "fixed_loss": 9.57527174444664e-05,
+          "candidate_loss": 9.102079696799619e-05,
+          "applied_loss": 9.336554849830703e-05
+        },
+        "band": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.18090311858440777,
+          "fixed_loss": 0.0038554541546560097,
+          "candidate_loss": 0.003157990474519526,
+          "applied_loss": 0.00338273378219628,
+          "coverage": 0.9041218637992832,
+          "fixed_coverage": 0.9363799283154122
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2025-03": {
+        "entry": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.19839884216499304,
+          "fixed_loss": 4.680161073685904e-05,
+          "candidate_loss": 3.75162253552095e-05,
+          "applied_loss": 4.0933223439116014e-05
+        },
+        "band": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.13117371585356496,
+          "fixed_loss": 0.0028039455437935037,
+          "candidate_loss": 0.002436141587763065,
+          "applied_loss": 0.002521663307647051,
+          "coverage": 0.8709677419354839,
+          "fixed_coverage": 0.8924731182795699
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2025-06": {
+        "entry": {
+          "samples": 1116,
+          "active": false,
+          "improvement": 0.018377854085733447,
+          "fixed_loss": 1.0707455863602776e-05,
+          "candidate_loss": 1.0510675802112053e-05,
+          "applied_loss": 1.0707455863602776e-05
+        },
+        "band": {
+          "samples": 1116,
+          "active": false,
+          "improvement": 0.007181763771413774,
+          "fixed_loss": 0.0011522717928115988,
+          "candidate_loss": 0.0011439964489951624,
+          "applied_loss": 0.0011522717928115988,
+          "coverage": 0.757168458781362,
+          "fixed_coverage": 0.757168458781362
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2025-09": {
+        "entry": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.01066418228323296,
+          "fixed_loss": 7.253564746840012e-06,
+          "candidate_loss": 7.176211410176477e-06,
+          "applied_loss": 7.251789441243059e-06
+        },
+        "band": {
+          "samples": 1116,
+          "active": false,
+          "improvement": 0.007166724296069127,
+          "fixed_loss": 0.0008523319777455243,
+          "candidate_loss": 0.0008462235494522988,
+          "applied_loss": 0.0008610688812212624,
+          "coverage": 0.7096774193548387,
+          "fixed_coverage": 0.7132616487455197
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2025-12": {
+        "entry": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.1503044654745309,
+          "fixed_loss": 7.665538760361516e-06,
+          "candidate_loss": 6.51337405441108e-06,
+          "applied_loss": 6.642160564969761e-06
+        },
+        "band": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.11882533414422924,
+          "fixed_loss": 0.0008880452796131978,
+          "candidate_loss": 0.0007825230025279541,
+          "applied_loss": 0.0007998179913707477,
+          "coverage": 0.8673835125448028,
+          "fixed_coverage": 0.8897849462365591
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2026-03": {
+        "entry": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.13281654332210224,
+          "fixed_loss": 1.057301451460321e-05,
+          "candidate_loss": 9.168743274279197e-06,
+          "applied_loss": 9.652383148813282e-06
+        },
+        "band": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.10020473606061475,
+          "fixed_loss": 0.0011180475461769308,
+          "candidate_loss": 0.0010060138869090534,
+          "applied_loss": 0.0010302651082532992,
+          "coverage": 0.8530465949820788,
+          "fixed_coverage": 0.8620071684587813
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2026-06": {
+        "entry": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.05299662786986459,
+          "fixed_loss": 1.1242333569761053e-05,
+          "candidate_loss": 1.064652780117554e-05,
+          "applied_loss": 1.079373013649006e-05
+        },
+        "band": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.03302911981645695,
+          "fixed_loss": 0.0010067382016109006,
+          "candidate_loss": 0.0009734865249260898,
+          "applied_loss": 0.0009858881019014555,
+          "coverage": 0.8602150537634409,
+          "fixed_coverage": 0.8888888888888888
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2026-09": {
+        "entry": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.08191180038347379,
+          "fixed_loss": 1.773939791813058e-05,
+          "candidate_loss": 1.6286331896937657e-05,
+          "applied_loss": 1.720207757784323e-05
+        },
+        "band": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.0770394011287775,
+          "fixed_loss": 0.0013382218929153802,
+          "candidate_loss": 0.0012351260797077604,
+          "applied_loss": 0.0012826369950530536,
+          "coverage": 0.8154121863799283,
+          "fixed_coverage": 0.8279569892473119
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2026-12": {
+        "entry": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.12464185989527432,
+          "fixed_loss": 8.470959536342267e-06,
+          "candidate_loss": 7.415123384634956e-06,
+          "applied_loss": 7.6196650424860395e-06
+        },
+        "band": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.07724885762831146,
+          "fixed_loss": 0.0009249540581754676,
+          "candidate_loss": 0.0008535024138227419,
+          "applied_loss": 0.0008868026086273533,
+          "coverage": 0.8906810035842294,
+          "fixed_coverage": 0.9014336917562724
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      }
+    }
+  },
+  "additional": {
+    "entry": {
+      "samples": 21963,
+      "fixed_loss": 0.00010542154165684506,
+      "applied_loss": 0.00010427976213644684,
+      "improvement": 0.010830609213767661,
+      "weeks_better": 14
+    },
+    "band": {
+      "samples": 21963,
+      "fixed_loss": 0.0019978342241153764,
+      "applied_loss": 0.0019517773004306225,
+      "improvement": 0.023053426119550857,
+      "weeks_better": 12,
+      "coverage": 0.7518553931612257,
+      "fixed_coverage": 0.7497609616172654
+    },
+    "weeks": {
+      "2022-01": {
+        "entry": {
+          "samples": 1116,
+          "active": false,
+          "improvement": 0.002590469576248644,
+          "fixed_loss": 1.80778845714978e-05,
+          "candidate_loss": 1.80310543615124e-05,
+          "applied_loss": 1.8184433547493523e-05
+        },
+        "band": {
+          "samples": 1116,
+          "active": false,
+          "improvement": -0.01080740177640771,
+          "fixed_loss": 0.0014962051654212219,
+          "candidate_loss": 0.0015123752557838655,
+          "applied_loss": 0.0014962051654212219,
+          "coverage": 0.8252688172043011,
+          "fixed_coverage": 0.8252688172043011
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2022-04": {
+        "entry": {
+          "samples": 1116,
+          "active": false,
+          "improvement": 0.060026330716568044,
+          "fixed_loss": 1.5754564599867772e-05,
+          "candidate_loss": 1.4808875894900575e-05,
+          "applied_loss": 1.5162465783894163e-05
+        },
+        "band": {
+          "samples": 1116,
+          "active": false,
+          "improvement": 0.04459104716701434,
+          "fixed_loss": 0.0015561197724179973,
+          "candidate_loss": 0.0014867307622485827,
+          "applied_loss": 0.0015319316680766542,
+          "coverage": 0.7060931899641577,
+          "fixed_coverage": 0.696236559139785
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2022-07": {
+        "entry": {
+          "samples": 1116,
+          "active": false,
+          "improvement": -0.016996546457110684,
+          "fixed_loss": 1.4767775979003135e-05,
+          "candidate_loss": 1.5018777169498465e-05,
+          "applied_loss": 1.4767775979003135e-05
+        },
+        "band": {
+          "samples": 1116,
+          "active": false,
+          "improvement": -0.01840249813133088,
+          "fixed_loss": 0.001439051448029622,
+          "candidate_loss": 0.001465533589612876,
+          "applied_loss": 0.001439051448029622,
+          "coverage": 0.7795698924731183,
+          "fixed_coverage": 0.7795698924731183
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2022-10": {
+        "entry": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.03062716479129024,
+          "fixed_loss": 2.669039118866706e-05,
+          "candidate_loss": 2.5872940179387755e-05,
+          "applied_loss": 2.6505397326136278e-05
+        },
+        "band": {
+          "samples": 1116,
+          "active": false,
+          "improvement": -0.00031582838798849266,
+          "fixed_loss": 0.0022549476394928946,
+          "candidate_loss": 0.002255659815970874,
+          "applied_loss": 0.0022549476394928946,
+          "coverage": 0.7589605734767025,
+          "fixed_coverage": 0.7589605734767025
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2023-01": {
+        "entry": {
+          "samples": 1116,
+          "active": false,
+          "improvement": 0.004889779911342096,
+          "fixed_loss": 3.169908904125345e-05,
+          "candidate_loss": 3.154408747245169e-05,
+          "applied_loss": 3.169908904125345e-05
+        },
+        "band": {
+          "samples": 1116,
+          "active": false,
+          "improvement": 0.0007358361296145866,
+          "fixed_loss": 0.0019436002811045769,
+          "candidate_loss": 0.001942170109796211,
+          "applied_loss": 0.0019436002811045769,
+          "coverage": 0.7302867383512545,
+          "fixed_coverage": 0.7302867383512545
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2023-04": {
+        "entry": {
+          "samples": 1116,
+          "active": false,
+          "improvement": -0.0006290751524462568,
+          "fixed_loss": 1.3972277395303392e-05,
+          "candidate_loss": 1.3981067007835863e-05,
+          "applied_loss": 1.3972277395303392e-05
+        },
+        "band": {
+          "samples": 1116,
+          "active": false,
+          "improvement": -0.006769664554550303,
+          "fixed_loss": 0.0010552330471913598,
+          "candidate_loss": 0.0010623766209477213,
+          "applied_loss": 0.0010552330471913598,
+          "coverage": 0.7437275985663082,
+          "fixed_coverage": 0.7437275985663082
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2023-07": {
+        "entry": {
+          "samples": 1012,
+          "active": false,
+          "improvement": 0.02525631767590719,
+          "fixed_loss": 0.0018111369469548321,
+          "candidate_loss": 0.0017653942968679681,
+          "applied_loss": 0.0018111369469548321
+        },
+        "band": {
+          "samples": 1012,
+          "active": false,
+          "improvement": 0.053176571353523494,
+          "fixed_loss": 0.007840413864791429,
+          "candidate_loss": 0.007423487537469193,
+          "applied_loss": 0.007840413864791429,
+          "coverage": 0.650197628458498,
+          "fixed_coverage": 0.650197628458498
+        },
+        "fixed": {
+          "buys": 10,
+          "closed": 10,
+          "wins": 1,
+          "net": 0.010827543058014033
+        },
+        "applied": {
+          "buys": 10,
+          "closed": 10,
+          "wins": 1,
+          "net": 0.010827543058014033
+        }
+      },
+      "2023-10": {
+        "entry": {
+          "samples": 1116,
+          "active": false,
+          "improvement": -0.010700007419475188,
+          "fixed_loss": 5.301601715285817e-06,
+          "candidate_loss": 5.358328892974477e-06,
+          "applied_loss": 5.301601715285817e-06
+        },
+        "band": {
+          "samples": 1116,
+          "active": false,
+          "improvement": -0.009411676269272862,
+          "fixed_loss": 0.0007447184541317333,
+          "candidate_loss": 0.0007517275031337745,
+          "applied_loss": 0.0007447184541317333,
+          "coverage": 0.8333333333333334,
+          "fixed_coverage": 0.8333333333333334
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2024-01": {
+        "entry": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.11561738815744727,
+          "fixed_loss": 3.642292210249941e-05,
+          "candidate_loss": 3.221179897994627e-05,
+          "applied_loss": 3.310704489082e-05
+        },
+        "band": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.09580479085886484,
+          "fixed_loss": 0.001963840519371296,
+          "candidate_loss": 0.0017756951891327647,
+          "applied_loss": 0.001772293268928643,
+          "coverage": 0.8369175627240143,
+          "fixed_coverage": 0.8566308243727598
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2024-04": {
+        "entry": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.1959070851562964,
+          "fixed_loss": 4.0642369981651186e-05,
+          "candidate_loss": 3.268024174470214e-05,
+          "applied_loss": 3.299556419216746e-05
+        },
+        "band": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.07866952651304882,
+          "fixed_loss": 0.003641419141651063,
+          "candidate_loss": 0.0033549504219418215,
+          "applied_loss": 0.0033659929038638947,
+          "coverage": 0.7302867383512545,
+          "fixed_coverage": 0.7132616487455197
+        },
+        "fixed": {
+          "buys": 2,
+          "closed": 2,
+          "wins": 1,
+          "net": -0.00014741431905129776
+        },
+        "applied": {
+          "buys": 2,
+          "closed": 2,
+          "wins": 1,
+          "net": -0.00014741431905129776
+        }
+      },
+      "2024-07": {
+        "entry": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.13642688980918283,
+          "fixed_loss": 3.430444869936936e-05,
+          "candidate_loss": 2.9624399456695734e-05,
+          "applied_loss": 2.980938525388694e-05
+        },
+        "band": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.08099017088895755,
+          "fixed_loss": 0.002147008343037282,
+          "candidate_loss": 0.001973121770434675,
+          "applied_loss": 0.0019873134821880687,
+          "coverage": 0.6577060931899642,
+          "fixed_coverage": 0.6084229390681004
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2024-10": {
+        "entry": {
+          "samples": 989,
+          "active": true,
+          "improvement": 0.1696554766608016,
+          "fixed_loss": 4.812896205292492e-06,
+          "candidate_loss": 3.996362005464631e-06,
+          "applied_loss": 4.275025055505836e-06
+        },
+        "band": {
+          "samples": 989,
+          "active": true,
+          "improvement": 0.07813694025685014,
+          "fixed_loss": 0.000655793738735577,
+          "candidate_loss": 0.0006045520225511789,
+          "applied_loss": 0.0006144706230211345,
+          "coverage": 0.8614762386248737,
+          "fixed_coverage": 0.8928210313447927
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2025-01": {
+        "entry": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.045231909214044075,
+          "fixed_loss": 3.138821805167347e-05,
+          "candidate_loss": 2.9968469022369555e-05,
+          "applied_loss": 3.0278835312662773e-05
+        },
+        "band": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.030514291883443234,
+          "fixed_loss": 0.0019767887323532927,
+          "candidate_loss": 0.0019164684239823626,
+          "applied_loss": 0.001941921542973087,
+          "coverage": 0.7078853046594982,
+          "fixed_coverage": 0.7168458781362007
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2025-04": {
+        "entry": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.051785566346638334,
+          "fixed_loss": 3.07030246182819e-05,
+          "candidate_loss": 2.9113051099869393e-05,
+          "applied_loss": 3.003835279160644e-05
+        },
+        "band": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.024397794075441848,
+          "fixed_loss": 0.0016099186634405981,
+          "candidate_loss": 0.001570640199411764,
+          "applied_loss": 0.0016028067028045175,
+          "coverage": 0.8324372759856631,
+          "fixed_coverage": 0.8440860215053764
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2025-07": {
+        "entry": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.09505608566520707,
+          "fixed_loss": 4.6790799455458394e-05,
+          "candidate_loss": 4.2343049214076815e-05,
+          "applied_loss": 4.6543639336930725e-05
+        },
+        "band": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.059483512885684986,
+          "fixed_loss": 0.002763219511379596,
+          "candidate_loss": 0.002598853507968472,
+          "applied_loss": 0.002765351341704157,
+          "coverage": 0.7544802867383512,
+          "fixed_coverage": 0.7410394265232975
+        },
+        "fixed": {
+          "buys": 1,
+          "closed": 1,
+          "wins": 1,
+          "net": 6.318978128616592e-05
+        },
+        "applied": {
+          "buys": 1,
+          "closed": 1,
+          "wins": 1,
+          "net": 6.318978128616592e-05
+        }
+      },
+      "2025-10": {
+        "entry": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.050387362379627154,
+          "fixed_loss": 4.453342215985515e-05,
+          "candidate_loss": 4.228950047948161e-05,
+          "applied_loss": 4.3371900426340065e-05
+        },
+        "band": {
+          "samples": 1116,
+          "active": false,
+          "improvement": 0.03723736804345823,
+          "fixed_loss": 0.003082418559221165,
+          "candidate_loss": 0.0029676374048674603,
+          "applied_loss": 0.003076110602202373,
+          "coverage": 0.7204301075268817,
+          "fixed_coverage": 0.7374551971326165
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2026-01": {
+        "entry": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.13112707394838885,
+          "fixed_loss": 1.3664373971482157e-05,
+          "candidate_loss": 1.1872604595265177e-05,
+          "applied_loss": 1.2277695073768292e-05
+        },
+        "band": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.07850312888414579,
+          "fixed_loss": 0.0012368902944124532,
+          "candidate_loss": 0.0011397905362146433,
+          "applied_loss": 0.0011710230180410229,
+          "coverage": 0.7132616487455197,
+          "fixed_coverage": 0.6881720430107527
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2026-04": {
+        "entry": {
+          "samples": 990,
+          "active": true,
+          "improvement": 0.04089517324561065,
+          "fixed_loss": 5.6900367566899105e-06,
+          "candidate_loss": 5.457341717751184e-06,
+          "applied_loss": 5.540363926277011e-06
+        },
+        "band": {
+          "samples": 990,
+          "active": true,
+          "improvement": 0.03138487150019409,
+          "fixed_loss": 0.0008102276007086351,
+          "candidate_loss": 0.0007847987115744841,
+          "applied_loss": 0.0007927718600968489,
+          "coverage": 0.7686868686868686,
+          "fixed_coverage": 0.7626262626262627
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2026-07": {
+        "entry": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.029200044155355265,
+          "fixed_loss": 6.926646540855817e-06,
+          "candidate_loss": 6.724388156014289e-06,
+          "applied_loss": 6.848390581268199e-06
+        },
+        "band": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.03824651772786147,
+          "fixed_loss": 0.000813162008780268,
+          "candidate_loss": 0.0007820613935958301,
+          "applied_loss": 0.0007927611257568928,
+          "coverage": 0.7786738351254481,
+          "fixed_coverage": 0.7804659498207885
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      },
+      "2026-10": {
+        "entry": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.11643820367626467,
+          "fixed_loss": 1.1397500281794665e-05,
+          "candidate_loss": 1.0070395822582774e-05,
+          "applied_loss": 1.0312554056106305e-05
+        },
+        "band": {
+          "samples": 1116,
+          "active": true,
+          "improvement": 0.0744189726657064,
+          "fixed_loss": 0.0011833696199668522,
+          "candidate_loss": 0.0010953044685651117,
+          "applied_loss": 0.0011123498049755297,
+          "coverage": 0.6523297491039427,
+          "fixed_coverage": 0.6442652329749103
+        },
+        "fixed": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        },
+        "applied": {
+          "buys": 0,
+          "closed": 0,
+          "wins": 0,
+          "net": 0.0
+        }
+      }
+    }
+  }
+}

@@ -47,21 +47,28 @@ def report(values):
             (("unchanged", base), ("implied", old), ("direct", new))}
 
 
-def archive(root):
+def weeks(root, months):
     bars, _ = datasets(root / "backtests")
-    blocks = {}
     for year in range(2022, 2027):
-        for month in (3, 6, 9, 12):
+        for month in months:
             cutoff = int(datetime(year, month, 15, tzinfo=KST).timestamp())
             i = np.searchsorted(bars[:, 0], cutoff)
-            w, y = training_data(bars[i-BARS:i])
-            # Archives have only turnover per candle. Approximate base volume
-            # with turnover / typical price. Leave OHLC and total turnover intact.
-            ticks = w.ticks.reshape(-1, 5, 3)
-            prices = ticks[:, 1:4, 1]
-            ticks[:, 1:4, 2] = ticks[:, :1, 2] * prices / prices.sum(axis=1, keepdims=True)
-            ticks[:, 0, 2] = 0
-            blocks[f"{year}-{month:02}"] = measurements(w, y, Limits())
+            yield f"{year}-{month:02}", bars[i-BARS:i]
+
+
+def archive_inputs(bars):
+    w, y = training_data(bars)
+    # Archives have only turnover per candle. Approximate base volume
+    # with turnover / typical price. Leave OHLC and total turnover intact.
+    ticks = w.ticks.reshape(-1, 5, 3)
+    prices = ticks[:, 1:4, 1]
+    ticks[:, 1:4, 2] = ticks[:, :1, 2] * prices / prices.sum(axis=1, keepdims=True)
+    ticks[:, 0, 2] = 0
+    return w, y
+
+
+def archive(root):
+    blocks = {key: measurements(*archive_inputs(bars), Limits()) for key, bars in weeks(root, (3, 6, 9, 12))}
     return dict(weeks={k: report(v) for k, v in blocks.items()}, overall=report(np.vstack(list(blocks.values()))))
 
 

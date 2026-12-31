@@ -172,7 +172,7 @@ let priceSource = 'live',
 const priceValue = (point) => point.raw ?? point.estimate;
 const priceLabel = (point) => number(priceValue(point), point.raw < 100000 ? 2 : 0);
 
-function showPriceBasis(point, comparison, live) {
+function showPriceBasis(point, comparison, live, intervals) {
   const direct = point?.raw != null;
   $('priceBasis').hidden = !direct && !comparison?.count;
   set(
@@ -216,11 +216,26 @@ function showPriceBasis(point, comparison, live) {
   set(
     'priceRange',
     direct && point.error80 != null
-      ? '과거 검증 오차의 80%가 들어온 폭을 적용하면 ' +
+      ? (point.base_error80 != null && point.base_error80 !== point.error80
+          ? '보조지표로 조정한 예상 범위'
+          : '과거 검증 오차 기반 예상 범위') +
+          ' (목표 80%) · ' +
           number(point.raw * Math.exp(-point.error80), 2) +
           '원 ~ ' +
           number(point.raw * Math.exp(point.error80), 2) +
-          '원입니다. 실제 가격은 이 범위를 벗어날 수 있습니다.'
+          '원. 실제 가격은 이 범위를 벗어날 수 있습니다.'
+      : '',
+  );
+  set(
+    'rangeResults',
+    live && intervals?.count
+      ? '실시간 채점 ' +
+          number(intervals.count) +
+          '건 중 예상 범위 안 ' +
+          number(intervals.inside) +
+          '건 · 같은 시점의 기본 범위 안 ' +
+          number(intervals.fixed) +
+          '건'
       : '',
   );
   set(
@@ -253,7 +268,7 @@ function showForecasts(result) {
     'estimated',
     live ? (target ? priceLabel(target) + '원' : '—') : result ? number(result.points.length) + '건' : '—',
   );
-  showPriceBasis(live ? target : latest, result?.comparison, live);
+  showPriceBasis(live ? target : latest, result?.comparison, live, result?.intervals);
   set('hitCount', number(result?.hits));
   set('missCount', number(result?.misses));
   set('waitCount', number(result?.pending));
@@ -747,10 +762,29 @@ function patternReview(trial, effect) {
       (trial.last_match ? ' · 마지막 탐지 시 1시간 보정 예측 ' + percent(trial.last_net, 3) : ''),
   );
 }
+function indicatorReview(d) {
+  const review = d.report?.indicators;
+  const available = review && d.indicators?.length === 3 && d.online;
+  $('indicatorReview').hidden = !available;
+  if (!available) return;
+  const [rsi, atr, adx] = d.indicators;
+  set('rsiValue', 'RSI ' + number(rsi, 1));
+  set('atrValue', 'ATR ' + number(atr * 100, 3) + '%');
+  set('adxValue', 'ADX ' + number(adx, 1));
+  const base = d.report.entry.buffer;
+  const extra = d.entry_buffer - base;
+  const status = (r, active) => (r.active ? active : '기본값 유지') + ' · 검증 ' + number(r.samples) + '건';
+  set(
+    'riskAdjustment',
+    '매수 기준 · ' + status(review.entry, extra > 0 ? number(extra * 100, 3) + '%p 추가' : '추가 가산 없음'),
+  );
+  set('bandAdjustment', '예상 범위 · ' + status(review.band, '변동 폭 조정'));
+}
 function decisionReview(d) {
   const r = d.decision_review;
   $('decisionReview').hidden = !r;
   if (!r) return;
+  indicatorReview(d);
   patternReview(d.pattern_trial, d.report?.pattern_effect);
   const best = r.best,
     learned = d.report?.breakout;

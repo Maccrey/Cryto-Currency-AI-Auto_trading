@@ -31,6 +31,7 @@ test('One-hour price shows unrounded changes, source inputs and a matched baseli
       volume_ratio: 1.82,
       vwap_gap: 0.00002,
       error80: 0.005,
+      base_error80: 0.004,
       status: 'pending',
       actual: null,
     };
@@ -53,6 +54,7 @@ test('One-hour price shows unrounded changes, source inputs and a matched baseli
         mae: live ? 0.5 : 1,
         points: live ? [legacy, historical, point] : [historical],
         comparison: { count: 1, same: 1, mae: 0.72, baseline_mae: 1 },
+        intervals: { count: 1, inside: 1, fixed: 0 },
       },
     });
   });
@@ -60,7 +62,15 @@ test('One-hour price shows unrounded changes, source inputs and a matched baseli
   await page.getByText('1,000.28원', { exact: true }).first().waitFor();
   const panel = page.locator('#priceBasis');
   await panel.locator('summary').click();
-  for (const label of ['+0.028%', '1.82배', 'AI 0.720원', '현재가 유지 1.000원', '과거 검증 오차', '1건']) {
+  for (const label of [
+    '+0.028%',
+    '1.82배',
+    'AI 0.720원',
+    '현재가 유지 1.000원',
+    '보조지표로 조정한 예상 범위',
+    '실시간 채점 1건 중 예상 범위 안 1건',
+    '기본 범위 안 0건',
+  ]) {
     assert.ok((await panel.innerText()).includes(label), label);
   }
   for (const width of [320, 390, 768, 1440]) {
@@ -83,5 +93,6 @@ test('One-hour price shows unrounded changes, source inputs and a matched baseli
     .getByText(/마지막 검증 기준/)
     .waitFor();
   assert.equal(await page.locator('#priceRange').textContent(), '');
+  assert.equal(await page.locator('#rangeResults').textContent(), '');
   assert.deepEqual(errors, []);
 });

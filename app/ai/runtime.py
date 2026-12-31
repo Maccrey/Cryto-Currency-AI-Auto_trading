@@ -17,6 +17,7 @@ import httpx
 from app.ai import decisions
 from app.ai.data import DAY, LOOKBACK, MARKET, STEP, WEEK, connect, import_week, market_root, observations, windows
 from app.ai.forecasts import issue, price_info, settle
+from app.ai.indicators import adjust, indicators
 from app.ai.market import seed_history
 from app.ai.model import REFIT, SUPPORTED, Network, breakout, train
 from app.ai.patterns import PatternTrial, study_for
@@ -55,7 +56,7 @@ def ticker(client, clock=time.time, *, market=MARKET):
     return now, price, total, change, quantity
 
 
-def forecast(db, model, boundary, study, spot, error80):
+def forecast(db, model, boundary, study, spot, error80, *, reviews=None):
     if model is None:
         return None, [], False, None, None
     ticks = observations(db, boundary - LOOKBACK * STEP, boundary)
@@ -73,11 +74,17 @@ def forecast(db, model, boundary, study, spot, error80):
     match = bool(study.rule.matches(x)) if study and boundary >= study.end else None
     detail = None
     if model.price_head is not None:
-        extra = inputs(candles(w, db), spot)
+        bars = candles(w, db)
+        extra = inputs(bars, spot)
+        values = indicators(bars)
         move = readout(model.price_head, signals[1], extra)
         detail = price_info(spot, move, x, extra, error80)
         if detail:
             detail["volume_share"] = volume_share(w, db)
+            detail["indicators"] = values.tolist()
+            if reviews and error80 is not None:
+                detail["base_error80"] = error80
+                detail["error80"] = adjust(values, reviews["band"], error80, band=True)
     return prediction, [layer.round(4).tolist() for layer in signals], bool(breakout(x)), match, detail
 
 
@@ -108,6 +115,7 @@ class Engine:
         self.at = self.cutoff = self.created = self.checked = 0
         self.model = self.report = self.progress = None
         self.entry_buffer = 0.
+        self.indicator_values = None
         self.pending = None
         self.activations = []
         self.forecast_revision = 0
@@ -202,10 +210,13 @@ class Engine:
             with closing(connect(self.root)) as db, db:
                 db.execute("INSERT OR REPLACE INTO imported_model VALUES(1,?,?)", (now, payload))
             self.generation += 1
+            if self.report and not self.imported_at:
+                self.entry_buffer = self._local_buffer(self.report)
             self.model, self.report, self.created = model, report, created
             self.cutoff, self.imported_at, self.pending = report["cutoff"], now, None
             self.training_error = None
             self.refit_requested = False
+            self.indicator_values = None
             self.activations = []
             self.decision = Decision("hold", 0., "wait", now, None, self.cutoff)
             self.publish()
@@ -263,6 +274,7 @@ class Engine:
                 self.generation += 1
                 self.model = self.report = self.pending = None
                 self.entry_buffer = 0.
+                self.indicator_values = None
                 self.cutoff = self.created = 0
                 self.activations = []
                 self.refit_requested = True
@@ -394,11 +406,20 @@ class Engine:
         detected = False
         match = None
         detail = None
+        margin = self.entry_buffer
+        values = self.indicator_values
         if first:
             fresh = STEP <= now - self.cutoff <= 2 * REFIT
             error80 = (self.report or {}).get("price", {}).get("error80")
+            reviews = (self.report or {}).get("indicators")
             prediction, signals, detected, match, detail = forecast(
-                db, self.model if fresh else None, bucket, self.study, price, error80)
+                db, self.model if fresh else None, bucket, self.study, price, error80, reviews=reviews)
+            values = detail["indicators"] if detail else None
+            if reviews:
+                # Start each decision from the saved allowance, never the last bar's adjustment.
+                margin = self._local_buffer(self.report)
+                if values is not None:
+                    margin = adjust(values, reviews["entry"], margin)
         trial = self.trial
         if self.study and now >= self.study.end:
             effect = (self.report or {}).get("pattern_effect", {})
@@ -415,7 +436,7 @@ class Engine:
                 decision = Decision("hold", 0., reason, now, prediction, self.cutoff)
             elif account.last_decision < bucket:
                 decision, trade = account.decide(now, price, prediction, self.cutoff, move, self.limits,
-                                                 entry_buffer=self.entry_buffer)
+                                                 entry_buffer=margin)
         value = account.mark(price, self.limits)
         with db:
             db.execute("INSERT INTO ticks VALUES(?,?,?)", (now, price, delta))
@@ -425,7 +446,7 @@ class Engine:
             legacy = prediction if self.model is not None and self.model.price_head is None else None
             issued = issue(db, now, price, legacy, self.cutoff, self.limits.factor, detail=detail)
             if first and decision.ts == now:
-                decisions.record(db, bucket, decision, price, self.limits, detected, self.entry_buffer)
+                decisions.record(db, bucket, decision, price, self.limits, detected, margin)
             db.execute("INSERT OR REPLACE INTO portfolio VALUES(1,?)", (
                 json.dumps(dict(account=asdict(account), decision=asdict(decision),
                                 pattern_trial=asdict(trial) if trial else None,
@@ -439,6 +460,7 @@ class Engine:
         if first or settled:
             self.decision_review = decisions.review(db, now)
         self.account, self.decision, self.activations, self.trial = account, decision, signals, trial
+        self.entry_buffer, self.indicator_values = margin, values
         self.recent.append(price)
         self.previous = self.at = now
         self.price, self.total, self.change, self.checked = price, total, change, bucket
@@ -475,6 +497,7 @@ class Engine:
             imported=bool(self.imported_at),
             forecast_revision=self.forecast_revision,
             at=self.at, change=self.change, decision=asdict(self.decision), signals=self.activations,
+            indicators=self.indicator_values,
             decision_review=self.decision_review, entry_buffer=self.entry_buffer, taper_from=TAPER_FROM,
             pattern_trial=self.trial.summary(self.study, price) if self.trial else None,
             required_move=(1 + self.limits.edge + self.entry_buffer) / self.limits.factor - 1,

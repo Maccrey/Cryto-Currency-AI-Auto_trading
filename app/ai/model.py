@@ -9,6 +9,7 @@ import numpy as np
 
 from app.ai.data import DAY, WEEK, HORIZON, STEP, Window, observations, windows
 from app.ai.forecasts import replay_points
+from app.ai.indicators import calibrate_errors
 from app.ai.patterns import learn_effect, study_for
 from app.ai.policy import Account, Limits
 from app.ai.price import HEAD_SHAPE, PriceStudy, volume_share
@@ -350,6 +351,7 @@ def train(db, cutoff: int, limits: Limits, *, save=True, progress=None, market=N
     if price_stats is None:
         raise ValueError("Insufficient settled price observations")
     price_stats["volume_share"] = volume_share(w, db)
+    margins, reviews = calibrate_errors(price, predictions, y, margins)
     validation = simulate(w, predictions, limits, margins=margins)
     stress = simulate(w, predictions, replace(limits, slippage=limits.slippage*2), margins=margins)
     # Same forecasts, cash, quotes and costs. Do not persist a second curve or
@@ -363,7 +365,8 @@ def train(db, cutoff: int, limits: Limits, *, save=True, progress=None, market=N
                       net=validation["net"], buys=validation["closed"] + int(validation["open"]))
     known = np.isfinite(y)
     tested = np.isfinite(predictions) & known
-    report = dict(version=VERSION, price=price_stats, cutoff=cutoff, ticks=len(ticks), first=float(ticks[0,0]),
+    report = dict(version=VERSION, price=price_stats, indicators=reviews,
+                  cutoff=cutoff, ticks=len(ticks), first=float(ticks[0,0]),
                   last=float(ticks[-1,0]), samples=int(known.sum()), feedback=feedback,
                   tests=int(tested.sum()), folds=folds, validation=validation, stress_net=stress["net"],
                   mae=float(np.abs(predictions[tested]-y[tested]).mean()) if tested.any() else None,
