@@ -8,6 +8,8 @@ from pathlib import Path
 import re
 from tempfile import NamedTemporaryFile
 
+from app.ai import quality
+from app.ai.context import HISTORY
 from app.ai.data import DAY, WEEK
 from app.ai.model import Network, VERSION
 
@@ -31,10 +33,21 @@ def maintain(db):
     if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
         raise ValueError("Price database needs repair")
     with db:
+        quality.archive(db, cutoff)
+        db.execute("DELETE FROM market_flow WHERE ts<?", (cutoff-KEEP_QUOTES,))
+        db.execute("DELETE FROM historical_touches WHERE bucket<?", (cutoff-KEEP_QUOTES,))
+        db.execute("DELETE FROM market_hours WHERE ended<?", (cutoff-HISTORY-KEEP_QUOTES,))
+        db.execute("DELETE FROM model_trials WHERE bucket<?", (cutoff-KEEP_QUOTES,))
+        db.execute("DELETE FROM model_notifications WHERE sent<?", (cutoff-90*DAY,))
         quotes = db.execute("DELETE FROM ticks WHERE ts<?", (cutoff - KEEP_QUOTES,)).rowcount
         db.execute("DELETE FROM minute_history WHERE ts<?", (cutoff - KEEP_QUOTES,))
+        # An older winner and a frozen challenger can both outlive their hourly snapshots.
         models = db.execute("""DELETE FROM models WHERE cutoff NOT IN
-                            (SELECT cutoff FROM models ORDER BY cutoff DESC LIMIT ?)""", (KEEP_MODELS,)).rowcount
+                            (SELECT cutoff FROM models ORDER BY cutoff DESC LIMIT ?)
+                            AND cutoff NOT IN (SELECT active FROM model_reviews ORDER BY reviewed DESC LIMIT 2)
+                            AND cutoff NOT IN (SELECT candidate FROM model_reviews WHERE candidate IS NOT NULL
+                                               ORDER BY reviewed DESC LIMIT 2)""", (KEEP_MODELS,)).rowcount
+        db.execute("DELETE FROM model_reviews WHERE reviewed NOT IN (SELECT cutoff FROM models)")
         db.execute("DELETE FROM price_replays WHERE cutoff NOT IN (SELECT cutoff FROM models)")
         db.execute("DELETE FROM direction_replays WHERE cutoff NOT IN (SELECT cutoff FROM models)")
         db.execute("DELETE FROM direction_forecasts WHERE due<?", (cutoff - KEEP_QUOTES,))

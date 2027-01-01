@@ -267,7 +267,7 @@ function modelInfo(info) {
       : info.training
         ? '학습 및 검증 중'
         : '학습 대기 중';
-  if (info.ready_at) text += ' · ' + date(info.ready_at) + ' KST 새 모델 적용 예정';
+  if (info.ready_at) text += ' · ' + date(info.ready_at) + ' KST 학습·검증 결과 반영 예정';
   if (info.stale) text += ' · 모델 기한 경과로 새 진입 중지';
   if (saved.demo.position_open) text += ' · 보유 중 교체 불가';
   $('modelInfo').textContent = text;

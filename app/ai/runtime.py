@@ -15,7 +15,7 @@ import time
 
 import httpx
 
-from app.ai import decisions, direction, reflection, target_windows
+from app.ai import adaptive, competition, context, decisions, direction, reflection, target_windows
 from app.ai.data import DAY, LOOKBACK, MARKET, STEP, WEEK, connect, import_week, market_root, observations, windows
 from app.ai.forecasts import issue, price_info, settle
 from app.ai.indicators import adjust, indicators
@@ -57,7 +57,7 @@ def ticker(client, clock=time.time, *, market=MARKET):
     return now, price, total, change, quantity
 
 
-def forecast(db, model, boundary, study, spot, error80, *, reviews=None):
+def forecast(db, model, boundary, study, spot, error80, *, reviews=None, market=None):
     if model is None:
         return None, [], False, None, None
     ticks = observations(db, boundary - LOOKBACK * STEP, boundary)
@@ -84,6 +84,8 @@ def forecast(db, model, boundary, study, spot, error80, *, reviews=None):
         if detail:
             if model.direction_head is not None:
                 detail["up4"] = direction.probability(model, signals[1], extra)
+            if model.touch_head is not None:
+                adaptive.infer(model, detail, x, extra, context.market_inputs(db, w, market)[-1])
             detail["volume_share"] = volume_share(w, db)
             detail["indicators"] = values.tolist()
             if reviews and error80 is not None:
@@ -128,6 +130,7 @@ class Engine:
         self.loss_review = None
         self.training_error = None
         self.feed_error = False
+        self.flow_at = self.flow_error = None
         self.cleanup_error = False
         self.snapshot = {}
         self.curve = []
@@ -169,11 +172,11 @@ class Engine:
             if (cutoff <= now and report.get("version") in SUPPORTED
                     and report["limits"] == asdict(self.limits)):
                 if cutoff + STEP > now:
-                    self.pending = Network.loads(model), report, created
+                    self.pending = competition.load(db, cutoff)
                     continue
-                self.model = Network.loads(model)
-                self.report, self.cutoff, self.created = report, cutoff, created
-                self.entry_buffer = self._local_buffer(report)
+                self.model, self.report, self.created = competition.load(db, cutoff)
+                self.cutoff = self.report["cutoff"]
+                self.entry_buffer = self._local_buffer(self.report)
                 break
         selected = db.execute("SELECT applied,payload FROM imported_model WHERE id=1").fetchone()
         if selected:
@@ -194,12 +197,18 @@ class Engine:
         # the weights, but never override this market's local risk allowance.
         return float(report.get("entry", {}).get("buffer", report.get("mae") or 0.))
 
+    def reviewed(self):
+        return (self.report or {}).get("reviewed", self.cutoff)
+
+    def validated(self):
+        return (self.report or {}).get("competition", {}).get("validated", self.cutoff)
+
     def model_info(self):
         with self.config_lock:
             return dict(available=self.model is not None, cutoff=self.cutoff, created=self.created,
                         imported=bool(self.imported_at), seeding=self.seeding, training=bool(self.progress),
-                        stale=bool(self.model and time.time() - self.cutoff > 2 * REFIT),
-                        ready_at=self.pending[1]["cutoff"] + STEP if self.pending else None)
+                        stale=bool(self.model and time.time() - self.validated() > 2 * REFIT),
+                        ready_at=competition.review_time(self.pending[1]) + STEP if self.pending else None)
 
     def export_model(self):
         with self.config_lock:
@@ -215,6 +224,8 @@ class Engine:
             payload = dump_model(model, self.market, self.limits, report["cutoff"], created)
             with closing(connect(self.root)) as db, db:
                 db.execute("INSERT OR REPLACE INTO imported_model VALUES(1,?,?)", (now, payload))
+                if self.alerts:
+                    self.alerts.queue_model(db, report, now)
             self.generation += 1
             if self.report and not self.imported_at:
                 self.entry_buffer = self._local_buffer(self.report)
@@ -323,20 +334,28 @@ class Engine:
                     self.seeding = False
                 if self.stop.is_set():
                     raise ValueError("Market removed")
-            model, report = train(db, cutoff, limits, progress=update, market=self.market)
+            try:
+                with httpx.Client(base_url=self.settings.upbit_base_url, timeout=5) as client:
+                    context.history(db, client, self.market, cutoff, self.stop)
+            except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError):
+                LOG.warning("Incomplete hourly context for %s", self.market)
+            if self.stop.is_set():
+                raise ValueError("Market removed")
+            train(db, cutoff, limits, progress=update, market=self.market)
+            selected = competition.load(db, cutoff)
             try:
                 maintain(db)
                 self.cleanup_error = False
             except Exception:
                 self.cleanup_error = True
                 LOG.exception("Post-training maintenance failed")
-        return model, report, time.time()
+        return selected
 
     def loss_cutoff(self):
         # The next closed bar contains the committed exit. Once fitted, a
         # restart or later settlement of the price target must not replay it.
         loss = (self.loss_review or {}).get("last")
-        if loss and loss["closed"] >= max(self.cutoff, self.imported_at):
+        if loss and loss["closed"] >= max(self.reviewed(), self.imported_at):
             return (int(loss["closed"] // STEP) + 1) * STEP
         return None
 
@@ -355,10 +374,25 @@ class Engine:
               httpx.Client(base_url=self.settings.upbit_base_url, timeout=4) as client):
             future, retry = None, 0
             grading = None
+            flow, next_flow = None, 0
             startup = True
             while not self.stop.is_set():
                 start = time.time()
                 with self.config_lock:
+                    if flow is not None and flow.done():
+                        try:
+                            snapshot = flow.result()
+                            with db:
+                                db.execute("INSERT OR IGNORE INTO market_flow VALUES(?,?,?)", snapshot)
+                            self.flow_at, self.flow_error = snapshot[0], None
+                        except Exception:
+                            if not self.flow_error:
+                                LOG.warning("Missing public order flow for %s", self.market)
+                            self.flow_error = start
+                        flow = None
+                    if self.thread and flow is None and start >= next_flow:
+                        flow = pool.submit(context.collect_flow, self.settings.upbit_base_url, self.market)
+                        next_flow = start+45
                     if grading is not None and grading.done():
                         try:
                             prints = grading.result()
@@ -402,7 +436,7 @@ class Engine:
                         scheduled = max(scheduled, due)
                     startup = False
                     if (not future and not self.pending and start >= retry
-                            and max(self.cutoff, self.imported_at) < scheduled):
+                            and max(self.reviewed(), self.imported_at) < scheduled):
                         retry = 0
                         self.progress = [0, 0]
                         generation = self.generation
@@ -426,7 +460,7 @@ class Engine:
         if (not all(map(math.isfinite, (now, price, total, change))) or price <= 0 or total < 0
                 or (self.previous is not None and now <= self.previous)):
             raise ValueError("Invalid quote")
-        if self.pending and now >= self.pending[1]["cutoff"] + STEP:
+        if self.pending and now >= competition.review_time(self.pending[1]) + STEP:
             if self.imported_at:
                 with db:
                     db.execute("DELETE FROM imported_model")
@@ -455,19 +489,35 @@ class Engine:
         match = None
         detail = None
         margin = self.entry_buffer
+        trial_call = None
         values = self.indicator_values
         if first:
-            fresh = STEP <= now - self.cutoff <= 2 * REFIT
+            # After a feed outage collect fresh grades before allowing any new entries.
+            reviewed = STEP <= now - self.reviewed() <= 2 * REFIT
+            fresh = reviewed and STEP <= now - self.validated() <= 2 * REFIT
             error80 = (self.report or {}).get("price", {}).get("error80")
             reviews = (self.report or {}).get("indicators")
             prediction, signals, detected, match, detail = forecast(
-                db, self.model if fresh else None, bucket, self.study, price, error80, reviews=reviews)
+                db, self.model if reviewed else None, bucket, self.study, price, error80, reviews=reviews,
+                market=self.market)
             values = detail["indicators"] if detail else None
             if reviews:
                 # Start each decision from the saved allowance, never the last bar's adjustment.
                 margin = self._local_buffer(self.report)
                 if values is not None:
                     margin = adjust(values, reviews["entry"], margin)
+            candidate = (self.report or {}).get("competition", {}).get("candidate")
+            if candidate and detail and "up4" in detail and now >= candidate+STEP:
+                try:
+                    saved = db.execute("SELECT weights,report FROM models WHERE cutoff=?", (candidate,)).fetchone()
+                    challenger = Network.loads(saved[0])
+                    meta = json.loads(saved[1])
+                    other, _, _, _, quote = forecast(db, challenger, bucket, None, price, None, market=self.market)
+                    if quote and "up4" in quote:
+                        buffer = adjust(values, meta["indicators"]["entry"], self._local_buffer(meta))
+                        trial_call = (candidate, quote, prediction, other, margin, buffer)
+                except Exception:
+                    LOG.exception("Candidate forecast skipped for %s", self.market)
         trial = self.trial
         if self.study and now >= self.study.end:
             effect = (self.report or {}).get("pattern_effect", {})
@@ -496,9 +546,14 @@ class Engine:
             issued = issue(db, now, price, legacy, self.cutoff, self.limits.factor,
                            detail=detail, windowed=True)
             if detail and "up4" in detail:
-                issued = direction.issue(db, now, price, self.cutoff, detail["up4"]) or issued
+                direction_issued = direction.issue(db, now, price, self.cutoff, detail["up4"])
+                if trial_call and issued and direction_issued:
+                    competition.record(db, now, self.cutoff, *trial_call)
+                issued = direction_issued or issued
             if first and decision.ts == now:
                 decisions.record(db, bucket, decision, price, self.limits, detected, margin)
+            if first and self.alerts and not self.imported_at:
+                self.alerts.queue_model(db, self.report, now)
             db.execute("INSERT OR REPLACE INTO portfolio VALUES(1,?)", (
                 json.dumps(dict(account=asdict(account), decision=asdict(decision),
                                 pattern_trial=asdict(trial) if trial else None,
@@ -575,6 +630,7 @@ class Engine:
         return dict(**data, now=now, telegram=self.alerts.gateway.status() if self.alerts else None,
                     online=bool(data.get("at") and now - data["at"] <= 20
                                                 and not self.feed_error),
-                    ready_at=pending[1]["cutoff"] + STEP if pending else None,
+                    ready_at=competition.review_time(pending[1]) + STEP if pending else None,
+                    flow_at=self.flow_at, flow_error=bool(self.flow_error),
                     progress=self.progress, seeding=self.seeding, training_error=self.training_error,
                     cleanup_error=self.cleanup_error, next_fit=min(hourly, self.loss_cutoff() or hourly))

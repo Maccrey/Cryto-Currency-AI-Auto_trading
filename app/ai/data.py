@@ -44,6 +44,33 @@ def connect(root: Path) -> sqlite3.Connection:
         CREATE TABLE IF NOT EXISTS models(
           cutoff INTEGER PRIMARY KEY, created REAL, report TEXT NOT NULL, weights TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS market_hours(
+          ended INTEGER PRIMARY KEY, price REAL NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS market_flow(
+          ts REAL PRIMARY KEY, book REAL NOT NULL, flow REAL NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS historical_touches(
+          bucket INTEGER PRIMARY KEY, due REAL NOT NULL, mean REAL NOT NULL, count INTEGER NOT NULL, levels TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS model_reviews(
+          reviewed INTEGER PRIMARY KEY, active INTEGER NOT NULL, candidate INTEGER,
+          comparison TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS model_notifications(
+          event TEXT PRIMARY KEY, body TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
+          retry REAL NOT NULL DEFAULT 0, sent REAL
+        );
+        CREATE TABLE IF NOT EXISTS model_trials(
+          bucket INTEGER PRIMARY KEY, issued REAL NOT NULL, active INTEGER NOT NULL,
+          candidate INTEGER NOT NULL, level INTEGER NOT NULL, up REAL NOT NULL,
+          active_net REAL NOT NULL, candidate_net REAL NOT NULL,
+          active_margin REAL NOT NULL, candidate_margin REAL NOT NULL, details TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS accuracy_days(
+          day INTEGER PRIMARY KEY, price_n INTEGER, price_hits INTEGER, flat_hits INTEGER,
+          direction_n INTEGER, direction_hits INTEGER
+        );
         CREATE TABLE IF NOT EXISTS price_replays(
           cutoff INTEGER PRIMARY KEY, replay TEXT NOT NULL
         );

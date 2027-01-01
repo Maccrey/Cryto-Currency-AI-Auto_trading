@@ -13,7 +13,8 @@ import zlib
 import numpy as np
 
 from app.ai.data import STEP, HORIZON, LOOKBACK
-from app.ai.model import (DIRECT_VERSION, LEGACY_VERSION, Network, PREVIOUS_VERSION,
+from app.ai.context import COLUMNS
+from app.ai.model import (DIRECT_VERSION, LEGACY_VERSION, Network, PREVIOUS_VERSION, QUOTED_VERSION,
                           REFLECTION_VERSION, SUPPORTED, VERSION)
 from app.ai.price import PRICE_FEATURES, readout
 
@@ -45,6 +46,10 @@ def dump_model(model, market, limits, cutoff, created):
             obj["version"] = DIRECT_VERSION
         elif model.quote_rule is None:
             obj["version"] = REFLECTION_VERSION
+        elif model.touch_head is None:
+            obj["version"] = QUOTED_VERSION
+        else:
+            obj["context_features"] = list(COLUMNS)
         obj["price_features"] = list(PRICE_FEATURES)
         obj["zero_price_move"] = float(readout(model.price_head, model.activations(np.zeros(14))[1],
                                                np.zeros(len(PRICE_FEATURES))))
@@ -55,7 +60,10 @@ def package(model):
     data = BytesIO()
     with ZipFile(data, "w", compression=ZIP_DEFLATED) as archive:
         archive.writestr("model.json", model)
-        archive.writestr("PROMPT.md", Path(__file__).with_name("PROMPT.md").read_bytes())
+        root = Path(__file__).parent
+        prompt = (root/"PROMPT.md").read_text(encoding="utf-8")
+        archive.writestr("PROMPT.md", prompt.replace("# INCLUDE_READOUTS",
+                                                    (root/"readouts.py").read_text(encoding="utf-8")))
     return data.getvalue()
 
 
@@ -95,12 +103,20 @@ def load_model(data, market, limits):
         if obj["version"] != LEGACY_VERSION:
             required.update(("breakout_adjustment", "forecast_scale", "neutral"))
         if obj["version"] == VERSION:
+            if obj.get("context_features") != list(COLUMNS):
+                raise ValueError
+            required.add("touch_head")
+            if isinstance(fields, dict) and "touch_enabled" in fields:
+                required.add("touch_enabled")
+            if isinstance(fields, dict) and "balance_head" in fields:
+                required.add("balance_head")
+        if obj["version"] in (QUOTED_VERSION, VERSION):
             required.add("quote_rule")
             if isinstance(fields, dict) and "direction_head" in fields:
                 required.add("direction_head")
-        if obj["version"] in (REFLECTION_VERSION, VERSION):
+        if obj["version"] in (REFLECTION_VERSION, QUOTED_VERSION, VERSION):
             required.add("trust")
-        if obj["version"] in (DIRECT_VERSION, REFLECTION_VERSION, VERSION):
+        if obj["version"] in (DIRECT_VERSION, REFLECTION_VERSION, QUOTED_VERSION, VERSION):
             required.add("price_head")
             if obj.get("price_features") != list(PRICE_FEATURES) or type(obj.get("zero_price_move")) not in (int, float):
                 raise ValueError

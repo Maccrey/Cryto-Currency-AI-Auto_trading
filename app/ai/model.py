@@ -7,7 +7,8 @@ import time
 
 import numpy as np
 
-from app.ai import price_levels, reflection
+from app.ai import adaptive, price_levels, reflection
+from app.ai.readouts import BALANCE_WIDTH, TOUCH_WIDTH
 from app.ai.data import DAY, WEEK, HORIZON, STEP, Window, observations, windows
 from app.ai.forecasts import replay_points
 from app.ai.indicators import calibrate_errors
@@ -20,8 +21,9 @@ LEGACY_VERSION = "net-1h-v3"
 PREVIOUS_VERSION = "net-1h-v4"
 DIRECT_VERSION = "net-1h-v5"
 REFLECTION_VERSION = "net-1h-v6"
-VERSION = "net-1h-v7"
-SUPPORTED = (VERSION, REFLECTION_VERSION, DIRECT_VERSION, PREVIOUS_VERSION, LEGACY_VERSION)
+QUOTED_VERSION = "net-1h-v7"
+VERSION = "net-1h-v8"
+SUPPORTED = (VERSION, QUOTED_VERSION, REFLECTION_VERSION, DIRECT_VERSION, PREVIOUS_VERSION, LEGACY_VERSION)
 REFIT = 3600
 WARMUP = 2 * DAY
 MIN_BREAKOUTS = 5
@@ -61,6 +63,9 @@ class Network:
     trust: np.ndarray | None = None
     quote_rule: int | None = None
     direction_head: np.ndarray | None = None
+    touch_head: np.ndarray | None = None
+    balance_head: np.ndarray | None = None
+    touch_enabled: int | None = None
 
     def activations(self, x):
         inputs = np.clip((x - self.mean) / self.scale, -4, 4)
@@ -83,7 +88,8 @@ class Network:
     def loads(cls, s):
         net = cls(**{k: np.asarray(v, dtype=float) for k, v in json.loads(s).items()})
         expected = ((14,), (14,), (14, 16), (16,), (16,), (), (), (), ())
-        shapes = (*expected, HEAD_SHAPE, (reflection.CONTEXTS,), (), (HEAD_SHAPE[1],))
+        shapes = (*expected, HEAD_SHAPE, (reflection.CONTEXTS,), (), (HEAD_SHAPE[1],),
+                  (TOUCH_WIDTH,), (BALANCE_WIDTH,), ())
         for value, shape in zip(vars(net).values(), shapes, strict=True):
             if value is None:
                 continue
@@ -102,6 +108,15 @@ class Network:
             net.quote_rule = int(net.quote_rule)
         if net.direction_head is not None and (net.quote_rule is None or np.abs(net.direction_head).sum() > 16):
             raise ValueError("Invalid four-hour direction output")
+        if net.touch_head is not None and (net.quote_rule is None or np.abs(net.touch_head).sum() > 100):
+            raise ValueError("Invalid touch probabilities")
+        if net.touch_enabled is not None:
+            if net.touch_head is None or net.touch_enabled not in (0, 1):
+                raise ValueError("Invalid touch decision")
+            net.touch_enabled = int(net.touch_enabled)
+        if net.balance_head is not None and (net.direction_head is None or net.touch_head is None
+                                              or np.abs(net.balance_head).sum() > 16):
+            raise ValueError("Invalid direction correction")
         if (np.any(net.scale <= 0) or not 0 <= net.breakout_adjustment <= .01
                 or not .5 <= net.forecast_scale <= 1.5 or not -1 < net.neutral <= 0):
             raise ValueError("Invalid input scale or breakout adjustment")
@@ -377,7 +392,11 @@ def train(db, cutoff: int, limits: Limits, *, save=True, progress=None, market=N
     if price_stats is None:
         raise ValueError("Insufficient settled price observations")
     price_stats["volume_share"] = volume_share(w, db)
+    adaptation = adaptive.fit(price, network, db, market, price_stats)
     direction_stats = price.direction.finish(network, cutoff)
+    if network.direction_head is None:
+        network.balance_head = None
+        adaptation["balance_ready"] = False
     margins, reviews = calibrate_errors(price, predictions, y, margins)
     validation = simulate(w, predictions, limits, margins=margins)
     stress = simulate(w, predictions, replace(limits, slippage=limits.slippage*2), margins=margins)
@@ -392,7 +411,7 @@ def train(db, cutoff: int, limits: Limits, *, save=True, progress=None, market=N
                       net=validation["net"], buys=validation["closed"] + int(validation["open"]))
     known = np.isfinite(y)
     tested = np.isfinite(predictions) & known
-    report = dict(version=VERSION, price=price_stats, direction=direction_stats,
+    report = dict(version=VERSION, price=price_stats, direction=direction_stats, adaptation=adaptation,
                   indicators=reviews, reflection=learned,
                   cutoff=cutoff, ticks=len(ticks), first=float(ticks[0,0]),
                   last=float(ticks[-1,0]), samples=int(known.sum()), feedback=feedback,
@@ -409,9 +428,15 @@ def train(db, cutoff: int, limits: Limits, *, save=True, progress=None, market=N
         if (not np.allclose(checked.predict(w.features[known]), network.predict(w.features[known]))
                 or not np.array_equal(checked.price_head, network.price_head)
                 or checked.quote_rule != network.quote_rule
-                or not np.array_equal(checked.direction_head, network.direction_head)):
+                or not np.array_equal(checked.direction_head, network.direction_head)
+                or not np.array_equal(checked.touch_head, network.touch_head)
+                or checked.touch_enabled != network.touch_enabled
+                or not np.array_equal(checked.balance_head, network.balance_head)):
             raise ValueError("Model serialization failed")
         replay = replay_points(w, predictions, limits.factor, price=price)
+        # CLI training and the service must use the same deployment decision.
+        from app.ai.competition import compare
+        result = compare(db, w, limits, report)
         with db:
             db.execute("INSERT OR REPLACE INTO models VALUES(?,?,?,?)",
                        (cutoff, time.time(), json.dumps(report, allow_nan=False), weights))
@@ -419,4 +444,6 @@ def train(db, cutoff: int, limits: Limits, *, save=True, progress=None, market=N
                        (cutoff, json.dumps(replay, allow_nan=False, separators=(",", ":"))))
             db.execute("INSERT OR REPLACE INTO direction_replays VALUES(?,?)",
                        (cutoff, json.dumps(price.direction.replay(cutoff), allow_nan=False, separators=(",", ":"))))
+            db.execute("INSERT OR REPLACE INTO model_reviews VALUES(?,?,?,?)",
+                       (cutoff, result["active"], result["candidate"], json.dumps(result, allow_nan=False)))
     return network, report

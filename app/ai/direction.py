@@ -55,18 +55,20 @@ class Study:
             ts, prices, self.issued+DURATION, window.boundaries[-1])
         self.count = right-left
         self.live = np.zeros(len(base), bool)
+        self.issued_up = np.full(len(base), np.nan)
         if db is not None and db.execute(
                 "SELECT 1 FROM sqlite_master WHERE type='table' AND name='direction_forecasts'").fetchone():
-            rows = db.execute("""SELECT bucket,issued,observed,actual,samples FROM direction_forecasts
+            rows = db.execute("""SELECT bucket,issued,observed,actual,samples,probability FROM direction_forecasts
                                  WHERE bucket>=? AND bucket<?""",
                               (int(window.boundaries[0]), int(window.boundaries[-1])))
-            for bucket, issued, observed, actual, samples in rows:
+            for bucket, issued, observed, actual, samples, score in rows:
                 i = (bucket-int(window.boundaries[0])) // STEP
                 if self.issued[i] == issued:
                     # Never backfill a missing live result or consume a later settlement.
                     self.observed[i], self.actual[i] = observed, actual
                     self.count[i] = samples or 0
                     self.live[i] = True
+                    self.issued_up[i] = score
 
     def train(self, model, head, cutoff):
         mature = (self.observed < cutoff) & np.isfinite(self.actual) & (self.actual != self.base)

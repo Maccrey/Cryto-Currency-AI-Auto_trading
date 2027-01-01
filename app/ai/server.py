@@ -14,7 +14,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.ai import direction
+from app.ai import direction, quality
+from app.ai.competition import MIN_PAIRS
 from app.ai.data import MARKET, market_root
 from app.ai.forecasts import summary
 from app.ai.markets import Markets, Selection
@@ -205,5 +206,14 @@ def create_ai_app(settings):
         with closing(sqlite3.connect(uri, uri=True)) as db:
             cutoff = 0 if engine.imported_at and source == "replay" else engine.cutoff
             return direction.summary(db, source, time.time(), cutoff)
+
+    @app.get("/api/quality")
+    def quality_history(market: str | None = None):
+        engine = markets.get(market).engine
+        uri = (engine.root / "trader.sqlite3").resolve().as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(uri, uri=True)) as db:
+            db.execute("BEGIN")
+            review = (engine.report or {}).get("competition")
+            return dict(**quality.summary(db, time.time(), review), minimum=MIN_PAIRS, market=engine.market)
 
     return app

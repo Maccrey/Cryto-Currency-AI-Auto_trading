@@ -131,6 +131,9 @@ class PriceStudy:
         self.indicators[idx] = indicators(history[idx-LOOKBACK])
         self.extra[idx] = inputs(history[idx-LOOKBACK], self.base[idx])
         self.traded = None
+        self.chosen = None
+        self.issued_level = np.full(len(self.base), np.nan)
+        self.exact = np.zeros(len(self.base), bool)
         self.count = np.zeros(len(self.base), int)
         if with_direction:
             due = np.full(len(self.base), np.nan)
@@ -139,11 +142,20 @@ class PriceStudy:
             self.traded = [set(prices[l:r]) for l, r in zip(left, right)]
             self.count = right-left
             if db is not None and db.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='historical_touches'").fetchone():
+                for bucket, target, mean, count, levels in db.execute(
+                        "SELECT * FROM historical_touches WHERE bucket>=? AND due+?<=?",
+                        (int(w.boundaries[0]), STEP, int(w.boundaries[-1]))):
+                    i = (bucket-int(w.boundaries[0]))//STEP
+                    if 0 <= i < len(due) and due[i] == target:
+                        self.actual[i], self.observed[i] = mean, target+STEP
+                        self.traded[i], self.count[i], self.exact[i] = set(json.loads(levels)), count, True
+            if db is not None and db.execute(
                     "SELECT 1 FROM sqlite_master WHERE type='table' AND name='price_windows'").fetchone():
-                rows = db.execute("""SELECT bucket,f.due,f.observed,f.actual,w.result FROM price_forecasts f
+                rows = db.execute("""SELECT bucket,f.due,f.observed,f.actual,w.result,f.estimate FROM price_forecasts f
                                      JOIN price_windows w USING(bucket) WHERE bucket>=? AND bucket<?""",
                                   (int(w.boundaries[0]), int(w.boundaries[-1])))
-                for bucket, target, observed, actual, result in rows:
+                for bucket, target, observed, actual, result, level in rows:
                     i = (bucket-int(w.boundaries[0]))//STEP
                     if due[i] == target:
                         saved = json.loads(result) if result else {}
@@ -151,6 +163,8 @@ class PriceStudy:
                         self.actual[i] = actual
                         self.observed[i] = observed if actual is not None else np.nan
                         self.traded[i] = set(saved.get("levels", []))
+                        self.issued_level[i] = level
+                        self.exact[i] = actual is not None
                         self.count[i] = saved.get("trades", 0)
         else:
             # Older one-hour studies and their reproducible benchmarks.

@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import datetime
 import os
+import sqlite3
 import threading
 import time
 
@@ -69,6 +70,37 @@ def record(trade, market=MARKET):
                                  datetime.fromtimestamp(ts, KST).isoformat())
 
 
+def model_message(market, report, applied):
+    """Describe only the actual deployed weights. Never call a simulated return account P&L."""
+    review = report.get("competition", {})
+    when = datetime.fromtimestamp(applied, KST).strftime("%m/%d %H:%M KST")
+    trained = datetime.fromtimestamp(report["cutoff"], KST).strftime("%m/%d %H:%M")
+    lines = [f"🧠 AI 모델 업데이트 · {market} · 데모", f"{report['version']} · {when} 적용",
+             f"모델 학습 기준 {trained} KST"]
+    if report.get("imported"):
+        lines.append("외부 모델 적용 · 이 서버에서의 평가 결과는 채점 후 표시됩니다.")
+    elif review.get("status") == "promoted":
+        n = review["paired"]
+        old, new = review["current"], review["challenger"]
+        lines.append(f"동일 시각 실시간 예측 {n:,}건 비교 · 이전 → 새 모델")
+        for name, key in (("1시간 체결 적중률", "price"), ("4시간 방향 적중률", "direction")):
+            lines.append(f"{name} {old[key]/n:.2%} → {new[key]/n:.2%} ({new[key]}/{n})")
+        lines.extend([f"평균 절대오차 {old['mae']:,.2f} → {new['mae']:,.2f}원",
+                      f"비용 차감 모의 수익률 {old['net']:+.3%} → {new['net']:+.3%}",
+                      f"모의 최대 낙폭 {old['drawdown']:.3%} → {new['drawdown']:.3%}"])
+    else:
+        price = report["price"]["levels"]
+        direction = report["direction"]
+        lines.append("첫 모델 적용 · 과거 시세 표본으로 시간순 검증")
+        for label, hits, total in (("1시간 가격", price["selected"]["hits"], price["samples"]),
+                                   ("4시간 방향", direction["hits"], direction["scored"])):
+            lines.append(f"{label} {hits/total:.2%} ({hits}/{total})" if total else f"{label} 평가 대기")
+        if price["selected"]["mae"] is not None:
+            lines.append(f"평균 절대오차 {price['selected']['mae']:,.2f}원")
+        lines.append(f"비용 차감 모의 수익률 {report['validation']['net']:+.3%}")
+    return "\n".join(lines)
+
+
 class Notifications:
     def __init__(self, engine, *, gateway=None, pacing=None):
         self.engine = engine
@@ -88,6 +120,36 @@ class Notifications:
             report_hour_kst=8, portfolio_state_provider=self.portfolio,
             initial_capital_provider=lambda: engine.account.initial)
         self.last_alert = {}
+        self.next_model_check = 0.
+
+    def queue_model(self, db, report, now):
+        if not self.engine.settings.telegram_notify_in_demo or not report:
+            return
+        if report.get("imported"):
+            key = f"file-{now}"
+        elif report.get("competition", {}).get("status") in ("promoted", "initial"):
+            key = f"model-{report['reviewed']}"
+        else:
+            return
+        if db.execute("INSERT OR IGNORE INTO model_notifications(event,body) VALUES(?,?)",
+                      (key, model_message(self.engine.market, report, now))).rowcount:
+            self.next_model_check = 0.
+
+    def deliver_models(self):
+        # A single worker per market. Do not hold a write lock during Telegram I/O.
+        with closing(sqlite3.connect(self.engine.root/"trader.sqlite3", timeout=5)) as db:
+            rows = db.execute("""SELECT event,body,attempts FROM model_notifications
+                                 WHERE sent IS NULL AND retry<=? ORDER BY rowid LIMIT 5""", (time.time(),)).fetchall()
+            for event, body, attempts in rows:
+                try:
+                    self.gateway.send_message(body)
+                except RuntimeError:
+                    with db:
+                        db.execute("UPDATE model_notifications SET attempts=attempts+1,retry=? WHERE event=?",
+                                   (time.time()+min(3600, 60*2**min(attempts, 6)), event))
+                else:
+                    with db:
+                        db.execute("UPDATE model_notifications SET sent=? WHERE event=?", (time.time(), event))
 
     def portfolio(self):
         a = self.engine.account
@@ -132,6 +194,9 @@ class Notifications:
         cfg = self.engine.settings
         if not cfg.telegram_notify_in_demo:
             return
+        if now >= self.next_model_check:
+            self.next_model_check = now+60
+            self.worker.submit(self.deliver_models)
         if trade:
             item = record(trade, self.engine.market)
             self.worker.submit(self.notifier.notify_fill, item.fill, reason_code=item.reason_code,

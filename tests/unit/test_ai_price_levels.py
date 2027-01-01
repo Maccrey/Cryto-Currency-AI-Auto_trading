@@ -10,7 +10,7 @@ import pytest
 from app.ai.data import HORIZON, STEP, connect
 from app.ai.direction import probability
 from app.ai.forecasts import issue, paired_scores, price_info, settle, summary
-from app.ai.model import Network, VERSION
+from app.ai.model import Network, QUOTED_VERSION
 from app.ai.policy import Limits
 from app.ai.portable import dump_model, load_model, package
 from app.ai.price_levels import CLOSE, RULES, evaluate, quote, reference, submit
@@ -99,7 +99,7 @@ def test_downloaded_model_and_reference_script_issue_identical_levels(tmp_path, 
                     direction_head=np.linspace(-.3, .3, 28))
     bundle = package(dump_model(model, "KRW-ETH", limits, T, T+1))
     restored, info, _ = load_model(bundle, "KRW-ETH", limits)
-    assert info["version"] == VERSION and restored.quote_rule == rule
+    assert info["version"] == QUOTED_VERSION and restored.quote_rule == rule
     with ZipFile(BytesIO(bundle)) as z:
         scope = {}
         exec(z.read("PROMPT.md").decode().split("```python")[1].split("```")[0], scope)

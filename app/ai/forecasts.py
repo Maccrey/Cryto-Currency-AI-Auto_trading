@@ -59,6 +59,9 @@ def replay_points(w: Window, predicted, factor, *, price=None):
             detail = price_info(price.base[i], price.forecasts[i], w.features[i], price.extra[i],
                                 rule=int(price.rules[i]))
             if detail:
+                if price.chosen is not None and np.isfinite(price.chosen[i]):
+                    detail.update(level=int(price.chosen[i]), unit=int(price_levels.unit(price.chosen[i])),
+                                  touch=float(price.chance[i]))
                 if windowed:
                     levels = price.traded[i]
                     if not levels:

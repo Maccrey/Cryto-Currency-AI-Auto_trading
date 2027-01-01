@@ -6,10 +6,11 @@
     <meta name="theme-color" content="#090d17" />
     <title>Orbit · AI 트레이더</title>
     <link rel="icon" type="image/svg+xml" href="/assets/orbit.svg" />
-    <link rel="stylesheet" href="/assets/style.css?v=direction-4h" />
+    <link rel="stylesheet" href="/assets/style.css?v=quality-v8" />
     <script defer src="/assets/network.js"></script>
     <script defer src="/assets/direction.js?v=direction-4h"></script>
-    <script defer src="/assets/dashboard.js?v=direction-4h"></script>
+    <script defer src="/assets/quality.js?v=quality-v8"></script>
+    <script defer src="/assets/dashboard.js?v=quality-v8"></script>
   </head>
   <body>
     <header>
@@ -316,6 +317,52 @@
         </div>
         <div id="directionDetail" aria-live="polite"></div>
         <small id="directionNote"></small>
+      </section>
+      <section class="panel quality" aria-labelledby="qualityTitle">
+        <div class="row">
+          <h2 id="qualityTitle">
+            <svg viewBox="0 0 24 24"><path d="M3 3v17h18M7 14l4-5 4 3 6-8" /></svg>
+            일별 예측 적중률
+          </h2>
+          <span>실시간 채점 · 최근 30일 · KST</span>
+        </div>
+        <div class="quality-legend">
+          <span>1시간 가격</span><span>현재가 유지</span><span>4시간 방향</span>
+        </div>
+        <div
+          id="qualityPlot"
+          role="slider"
+          tabindex="0"
+          aria-label="일별 적중률과 채점 건수"
+          aria-valuemin="1"
+          aria-valuemax="1"
+          aria-valuenow="1"
+        >
+          <svg aria-hidden="true"></svg>
+          <span id="qualityEmpty">채점 기록 대기</span>
+        </div>
+        <div id="qualityDetail" aria-live="polite"></div>
+        <div class="quality-review">
+          <div>
+            <h3>모델 비교</h3>
+            <p id="qualityStatus"></p>
+            <p id="qualityTrial"></p>
+            <p id="qualityScore"></p>
+          </div>
+          <div>
+            <h3>최근 학습과 오답</h3>
+            <p id="qualityFeedback"></p>
+            <p id="qualityContext"></p>
+          </div>
+        </div>
+        <details id="qualityLevels">
+          <summary id="qualityQuote">가격별 체결 확률</summary>
+          <div id="qualityChoices"></div>
+          <small
+            >여러 가격에서 체결될 수 있어 확률의 합은 100%를 넘을 수 있습니다. 후보는 주문에 사용하지
+            않습니다.</small
+          >
+        </details>
       </section>
       <section class="panel performance">
         <div class="row">

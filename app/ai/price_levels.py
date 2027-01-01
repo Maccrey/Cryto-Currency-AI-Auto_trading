@@ -4,6 +4,7 @@ from __future__ import annotations
 import numpy as np
 
 from app.ai.data import HORIZON, STEP
+from app.ai.readouts import quote, unit
 
 # One means nearest venue quote. Zero changes the reference to the last
 # closed candle while keeping the learned one-hour residual.
@@ -11,19 +12,6 @@ CLOSE = 0
 MULTIPLES = (1, 5, 10, 25, 50, 100)
 RULES = (*MULTIPLES, CLOSE)
 MIN_SCORES = 288
-# Upbit KRW price tiers, with the dashboard's one-won minimum resolution.
-# https://docs.upbit.com/kr/docs/krw-market-info
-TIERS = (5_000, 10_000, 50_000, 100_000, 500_000, 1_000_000)
-UNITS = np.array((1, 5, 10, 50, 100, 500, 1_000))
-
-
-def unit(price):
-    return UNITS[np.searchsorted(TIERS, price, side="right")]
-
-
-def quote(price, multiple=1):
-    step = unit(price) * multiple
-    return np.floor(price / step + .5) * step
 
 
 def reference(extra):

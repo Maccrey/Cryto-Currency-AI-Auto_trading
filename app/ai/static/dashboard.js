@@ -206,11 +206,13 @@ function showBenchmarks(result, live) {
 function showPriceMethod(point, live) {
   const rule = point?.rule;
   const method =
-    rule === 0
-      ? '직전 종가에 AI 변동분을 반영'
-      : rule === 1
-        ? '가장 가까운 호가'
-        : `${rule}호가 간격으로 조정`;
+    point?.touch != null
+      ? '학습한 체결 확률로 선택 · 추정 ' + rate(point.touch, 1)
+      : rule === 0
+        ? '직전 종가에 AI 변동분을 반영'
+        : rule === 1
+          ? '가장 가까운 호가'
+          : `${rule}호가 간격으로 조정`;
   set(
     'priceMethod',
     rule == null
@@ -876,7 +878,7 @@ function reflectionReview(d) {
         `확정 ${percent(last.net, 3)} (${number(last.pnl)}원, 매도 ${last.parts}회)` +
         (last.costs_only ? ' · 거래 비용으로 손실' : '') +
         ` · 1시간 보유 가정 ${hour}` +
-        (last.closed >= d.cutoff ? ' · 재학습 대기' : ''),
+        (last.closed >= (d.report?.reviewed ?? d.cutoff) ? ' · 재학습 대기' : ''),
     );
   }
   const result = learning?.samples
@@ -1031,7 +1033,7 @@ function update(d) {
       ? '검증 중 ' + Math.floor((fit[0] / fit[1]) * 100) + '%'
       : '학습 준비 중'
     : d.ready_at
-      ? '학습 완료 · ' + stamp(d.ready_at) + ' 적용'
+      ? '학습 완료 · ' + stamp(d.ready_at) + ' 평가 반영'
       : null;
   set(
     'phase',
@@ -1091,15 +1093,15 @@ function update(d) {
       : d.seeding
         ? '첫 학습에 사용할 지난 7일간의 1분봉을 모으고 있습니다.'
         : action.reason === 'stale'
-          ? '모델 학습 기준 시각이 2시간을 지나 새 모델을 기다립니다.'
+          ? '모델 검증 후 2시간이 지나 새 평가를 기다립니다.'
           : !d.enabled && !d.demo.open
             ? '매매는 꺼져 있습니다. 학습과 예측은 계속합니다.'
             : reason,
   );
-  set('trained', stamp(d.created, 'full'));
+  set('trained', stamp(report?.learned ?? d.created, 'full'));
   set('next', stamp(d.next_fit));
   set('ticks', number(report?.ticks));
-  set('samples', number(report?.samples));
+  set('samples', number(report?.competition?.samples ?? report?.samples));
   set('feedback', number(report?.feedback));
   const dir = report?.direction;
   set(
@@ -1123,6 +1125,12 @@ function update(d) {
   if (modelChanged || (priceSource === 'live' && old.forecast_revision !== d.forecast_revision))
     loadForecasts();
   if (modelChanged || old.forecast_revision !== d.forecast_revision) directionView.refresh(modelChanged);
+  if (
+    modelChanged ||
+    old.forecast_revision !== d.forecast_revision ||
+    old.report?.reviewed !== report?.reviewed
+  )
+    qualityView.refresh(d);
   if (modelChanged || (series === 'demo' && old.at !== d.at)) returns();
 }
 async function fetchJson(url, market = currentMarket) {
@@ -1153,6 +1161,7 @@ async function loadState(market = currentMarket, navigation = null) {
       ++forecastRequest;
       showForecasts(null);
       directionView.clear();
+      qualityView.clear();
     }
     update(next);
     if (changed || !requestId) loadBars(true);
@@ -1213,6 +1222,7 @@ function tabs(id, select) {
   }
 }
 const directionView = createDirectionView({ $, set, number, stamp, rate, tabs, fetchJson });
+const qualityView = createQualityView({ $, set, number, stamp, rate, fetchJson });
 tabs('period', (v) => {
   interval = v;
   loadBars(true);
@@ -1299,6 +1309,7 @@ $('refresh').onclick = async () => {
     loadBars(),
     loadForecasts(),
     directionView.refresh(true),
+    qualityView.refresh(data),
     new Promise((resolve) => setTimeout(resolve, 520)),
   ]);
   b.disabled = false;
