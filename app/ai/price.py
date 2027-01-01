@@ -1,12 +1,15 @@
 """Direct one-hour price readout on the trading network's shared hidden layer."""
 from __future__ import annotations
 
+import json
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 
+from app.ai import direction, price_levels
 from app.ai.data import HORIZON, LOOKBACK, STEP
-from app.ai.forecasts import GRACE
+from app.ai.forecasts import GRACE, ISSUE_GRACE
 from app.ai.indicators import indicators
+from app.ai.target_windows import sample_windows
 
 
 PRICE_FEATURES = ("gap", "upper_wick", "lower_wick", "return_30m", "acceleration_15m",
@@ -81,7 +84,7 @@ def inputs(history, spot):
 def anchor(extra):
     # Shrink the effect of the first quote's bid/ask bounce using the last
     # complete candle's close and volume-weighted average transaction price.
-    return .25 * extra[..., -1] - .35 * extra[..., 0]
+    return price_levels.reference(extra)
 
 
 def readout(head, hidden, extra):
@@ -111,14 +114,15 @@ def fit_head(hidden, extra, returns):
 
 
 class PriceStudy:
-    def __init__(self, w, db=None):
+    def __init__(self, w, db=None, *, with_direction=False):
         self.window = w
         ts, prices = w.ticks[:, :2].T
         self.base, self.actual, self.observed, self.forecasts, self.raw = [
             np.full(len(w.valid), np.nan) for _ in range(5)]
         self.extra = np.zeros((len(w.valid), len(PRICE_FEATURES)))
+        self.rules = np.ones(len(w.valid), dtype=int)
         idx = np.flatnonzero(w.valid & (w.starts < len(ts)))
-        idx = idx[ts[w.starts[idx]] - w.boundaries[idx] <= GRACE]
+        idx = idx[ts[w.starts[idx]] - w.boundaries[idx] <= ISSUE_GRACE]
         self.base[idx] = prices[w.starts[idx]]
         # Each input slice ends at t, not at the end of the entry candle.
         bars = candles(w, db)
@@ -126,15 +130,40 @@ class PriceStudy:
         self.indicators = np.full((len(w.valid), 3), np.nan)
         self.indicators[idx] = indicators(history[idx-LOOKBACK])
         self.extra[idx] = inputs(history[idx-LOOKBACK], self.base[idx])
-        due = ts[w.starts[idx]] + HORIZON
-        future = np.searchsorted(ts, due)
-        valid = (future < len(ts)) & (ts[np.minimum(future, len(ts)-1)] <= due + GRACE)
-        self.observed[idx[valid]] = ts[future[valid]]
-        self.actual[idx[valid]] = prices[future[valid]]
+        self.traded = None
+        self.count = np.zeros(len(self.base), int)
+        if with_direction:
+            due = np.full(len(self.base), np.nan)
+            due[idx] = ts[w.starts[idx]] + HORIZON
+            self.actual, self.observed, left, right = sample_windows(ts, prices, due, w.boundaries[-1])
+            self.traded = [set(prices[l:r]) for l, r in zip(left, right)]
+            self.count = right-left
+            if db is not None and db.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='price_windows'").fetchone():
+                rows = db.execute("""SELECT bucket,f.due,f.observed,f.actual,w.result FROM price_forecasts f
+                                     JOIN price_windows w USING(bucket) WHERE bucket>=? AND bucket<?""",
+                                  (int(w.boundaries[0]), int(w.boundaries[-1])))
+                for bucket, target, observed, actual, result in rows:
+                    i = (bucket-int(w.boundaries[0]))//STEP
+                    if due[i] == target:
+                        saved = json.loads(result) if result else {}
+                        # An unavailable window is final for display but never a training target.
+                        self.actual[i] = actual
+                        self.observed[i] = observed if actual is not None else np.nan
+                        self.traded[i] = set(saved.get("levels", []))
+                        self.count[i] = saved.get("trades", 0)
+        else:
+            # Older one-hour studies and their reproducible benchmarks.
+            due = ts[w.starts[idx]] + HORIZON
+            future = np.searchsorted(ts, due)
+            valid = (future < len(ts)) & (ts[np.minimum(future, len(ts)-1)] <= due + GRACE)
+            self.observed[idx[valid]] = ts[future[valid]]
+            self.actual[idx[valid]] = prices[future[valid]]
         self.returns = np.log(self.actual / self.base)
+        self.direction = direction.Study(w, self.base, self.extra, db) if with_direction else None
 
     def fit(self, model, cutoff):
-        # A one-hour label may settle several seconds after the nominal hour.
+        # Public trade retrieval can finish later than the end of the target window.
         take = self.observed < cutoff
         if take.sum() < 120:
             return None
@@ -160,6 +189,8 @@ class PriceStudy:
             ref = anchor(self.extra[take])
             self.raw[take] = readout(head, hidden, self.extra[take]) - ref
             self.forecasts[take] = ref + self.gain(cutoff) * self.raw[take]
+            if self.direction is not None:
+                self.direction.fold(model, head, cutoff, take, hidden)
 
     def finish(self, model, cutoff, legacy, factor):
         head = self.fit(model, cutoff)
@@ -168,8 +199,12 @@ class PriceStudy:
         gain = self.gain(cutoff)
         head[2] *= gain
         model.price_head = head
+        self.rules, levels = price_levels.evaluate(self.window.boundaries, self.base, self.actual,
+                                                   self.observed, self.forecasts, self.extra, traded=self.traded)
+        model.quote_rule = levels["rule"]
         test = (self.observed < cutoff) & np.isfinite(self.forecasts) & np.isfinite(legacy)
-        stats = dict(samples=int((self.observed < cutoff).sum()), evaluated=int(test.sum()), gain=gain)
+        stats = dict(samples=int((self.observed < cutoff).sum()), evaluated=int(test.sum()), gain=gain,
+                     levels=levels)
         if test.any():
             base, actual = self.base[test], self.actual[test]
             predicted = base * np.exp(self.forecasts[test])

@@ -1,0 +1,2336 @@
+{
+  "version": "net-1h-v7",
+  "window_seconds": 300,
+  "time_zone": "KST",
+  "public_trade_replay": [
+    {
+      "market": "KRW-XRP",
+      "cutoff": 1798786800,
+      "price": {
+        "count": 179,
+        "hits": 68,
+        "flat_hits": 67,
+        "same": 149,
+        "mae": 2.725097896051801,
+        "flat_mae": 2.7064155405891417,
+        "relative": 0.0027183891549255965,
+        "moving": 178,
+        "direction": 17,
+        "trades": 52716,
+        "missing": 0
+      },
+      "direction": {
+        "scored": 143,
+        "hits": 72,
+        "up": 71,
+        "down": 72,
+        "flat": 0,
+        "calls_up": 18
+      },
+      "public_since": 1798729200
+    },
+    {
+      "market": "KRW-BTC",
+      "cutoff": 1798786800,
+      "price": {
+        "count": 179,
+        "hits": 11,
+        "flat_hits": 14,
+        "same": 8,
+        "mae": 260016.54624896595,
+        "flat_mae": 259464.75723580495,
+        "relative": 0.0039045714769096063,
+        "moving": 179,
+        "direction": 81,
+        "trades": 80849,
+        "missing": 0
+      },
+      "direction": {
+        "scored": 143,
+        "hits": 86,
+        "up": 76,
+        "down": 67,
+        "flat": 0,
+        "calls_up": 97
+      },
+      "public_since": 1798729200
+    },
+    {
+      "market": "KRW-ETH",
+      "cutoff": 1798786800,
+      "price": {
+        "count": 179,
+        "hits": 31,
+        "flat_hits": 29,
+        "same": 62,
+        "mae": 10402.277511815751,
+        "flat_mae": 10490.657947877877,
+        "relative": 0.004832676389008479,
+        "moving": 179,
+        "direction": 67,
+        "trades": 32626,
+        "missing": 0
+      },
+      "direction": {
+        "scored": 143,
+        "hits": 64,
+        "up": 81,
+        "down": 62,
+        "flat": 0,
+        "calls_up": 88
+      },
+      "public_since": 1798729200
+    }
+  ],
+  "sampled_replay": [
+    {
+      "market": "KRW-XRP",
+      "cutoff": 1798718100,
+      "price": {
+        "samples": 1427,
+        "rule": 1,
+        "flat": {
+          "hits": 457,
+          "same": 1427,
+          "mae": 3.3192278398927826
+        },
+        "previous": {
+          "hits": 459,
+          "same": 1229,
+          "mae": 3.311469728294867
+        },
+        "nearest": {
+          "hits": 459,
+          "same": 1229,
+          "mae": 3.311469728294867
+        },
+        "selected": {
+          "hits": 459,
+          "same": 1229,
+          "mae": 3.311469728294867
+        },
+        "adjusted": 0
+      },
+      "direction": {
+        "scored": 1391,
+        "hits": 682,
+        "up": 509,
+        "down": 882,
+        "flat": 0,
+        "calls_up": 622
+      }
+    },
+    {
+      "market": "KRW-BTC",
+      "cutoff": 1798718100,
+      "price": {
+        "samples": 1427,
+        "rule": 1,
+        "flat": {
+          "hits": 28,
+          "same": 1427,
+          "mae": 219002.45142210528
+        },
+        "previous": {
+          "hits": 0,
+          "same": 0,
+          "mae": 218794.53479302122
+        },
+        "nearest": {
+          "hits": 34,
+          "same": 41,
+          "mae": 218784.86415531975
+        },
+        "selected": {
+          "hits": 34,
+          "same": 41,
+          "mae": 218784.86415531975
+        },
+        "adjusted": 0
+      },
+      "direction": {
+        "scored": 1391,
+        "hits": 730,
+        "up": 779,
+        "down": 612,
+        "flat": 0,
+        "calls_up": 1160
+      }
+    },
+    {
+      "market": "KRW-ETH",
+      "cutoff": 1798718100,
+      "price": {
+        "samples": 1120,
+        "rule": 5,
+        "flat": {
+          "hits": 185,
+          "same": 1120,
+          "mae": 7804.41914508778
+        },
+        "previous": {
+          "hits": 0,
+          "same": 0,
+          "mae": 7755.57539508778
+        },
+        "nearest": {
+          "hits": 204,
+          "same": 583,
+          "mae": 7753.54414508778
+        },
+        "selected": {
+          "hits": 205,
+          "same": 477,
+          "mae": 7743.988420456718
+        },
+        "adjusted": 286
+      },
+      "direction": {
+        "scored": 1084,
+        "hits": 524,
+        "up": 609,
+        "down": 468,
+        "flat": 7,
+        "calls_up": 905
+      }
+    }
+  ],
+  "krw_xrp_first_week_ohlc_proxy": {
+    "overall": {
+      "price": {
+        "samples": 85287,
+        "adjusted": 720,
+        "flat": {
+          "hits": 20442,
+          "same": 85287,
+          "mae": 8.84214639980322
+        },
+        "previous": {
+          "hits": 19328,
+          "same": 56080,
+          "mae": 8.831056315734116
+        },
+        "nearest": {
+          "hits": 19328,
+          "same": 56080,
+          "mae": 8.831056315734116
+        },
+        "selected": {
+          "hits": 19333,
+          "same": 55898,
+          "mae": 8.831555805691554
+        }
+      },
+      "direction": {
+        "scored": 83042,
+        "hits": 43211,
+        "up": 40098,
+        "down": 42318,
+        "flat": 626,
+        "calls_up": 38309
+      }
+    },
+    "weeks": {
+      "2022-01": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 808,
+            "same": 1428,
+            "mae": 5.262324929971989
+          },
+          "previous": {
+            "hits": 178,
+            "same": 374,
+            "mae": 4.925210084033614
+          },
+          "nearest": {
+            "hits": 178,
+            "same": 374,
+            "mae": 4.925210084033614
+          },
+          "selected": {
+            "hits": 178,
+            "same": 374,
+            "mae": 4.925210084033614
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 788,
+          "up": 510,
+          "down": 866,
+          "flat": 16,
+          "calls_up": 499
+        }
+      },
+      "2022-02": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 450,
+            "same": 1428,
+            "mae": 4.619747899159665
+          },
+          "previous": {
+            "hits": 448,
+            "same": 1090,
+            "mae": 4.617787114845939
+          },
+          "nearest": {
+            "hits": 448,
+            "same": 1090,
+            "mae": 4.617787114845939
+          },
+          "selected": {
+            "hits": 448,
+            "same": 1090,
+            "mae": 4.617787114845939
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 848,
+          "up": 937,
+          "down": 431,
+          "flat": 24,
+          "calls_up": 1064
+        }
+      },
+      "2022-03": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 285,
+            "same": 1428,
+            "mae": 4.909663865546219
+          },
+          "previous": {
+            "hits": 286,
+            "same": 1062,
+            "mae": 4.934033613445379
+          },
+          "nearest": {
+            "hits": 286,
+            "same": 1062,
+            "mae": 4.934033613445379
+          },
+          "selected": {
+            "hits": 286,
+            "same": 1062,
+            "mae": 4.934033613445379
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 734,
+          "up": 742,
+          "down": 643,
+          "flat": 7,
+          "calls_up": 685
+        }
+      },
+      "2022-04": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 857,
+            "same": 1428,
+            "mae": 4.324789915966386
+          },
+          "previous": {
+            "hits": 240,
+            "same": 342,
+            "mae": 3.988095238095238
+          },
+          "nearest": {
+            "hits": 240,
+            "same": 342,
+            "mae": 3.988095238095238
+          },
+          "selected": {
+            "hits": 240,
+            "same": 342,
+            "mae": 3.988095238095238
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 743,
+          "up": 648,
+          "down": 723,
+          "flat": 21,
+          "calls_up": 876
+        }
+      },
+      "2022-05": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 399,
+            "same": 1428,
+            "mae": 3.6872549019607854
+          },
+          "previous": {
+            "hits": 395,
+            "same": 1158,
+            "mae": 3.665546218487396
+          },
+          "nearest": {
+            "hits": 395,
+            "same": 1158,
+            "mae": 3.665546218487396
+          },
+          "selected": {
+            "hits": 395,
+            "same": 1136,
+            "mae": 3.6719887955182076
+          },
+          "adjusted": 192
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 703,
+          "up": 636,
+          "down": 744,
+          "flat": 12,
+          "calls_up": 555
+        }
+      },
+      "2022-06": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 715,
+            "same": 1428,
+            "mae": 1.5831932773109245
+          },
+          "previous": {
+            "hits": 713,
+            "same": 1106,
+            "mae": 1.5812324929971995
+          },
+          "nearest": {
+            "hits": 713,
+            "same": 1106,
+            "mae": 1.5812324929971995
+          },
+          "selected": {
+            "hits": 713,
+            "same": 1106,
+            "mae": 1.5812324929971995
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 748,
+          "up": 701,
+          "down": 670,
+          "flat": 21,
+          "calls_up": 572
+        }
+      },
+      "2022-07": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 698,
+            "same": 1428,
+            "mae": 1.577450980392156
+          },
+          "previous": {
+            "hits": 712,
+            "same": 1161,
+            "mae": 1.558403361344537
+          },
+          "nearest": {
+            "hits": 712,
+            "same": 1161,
+            "mae": 1.558403361344537
+          },
+          "selected": {
+            "hits": 712,
+            "same": 1161,
+            "mae": 1.558403361344537
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 783,
+          "up": 738,
+          "down": 636,
+          "flat": 18,
+          "calls_up": 761
+        }
+      },
+      "2022-08": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 844,
+            "same": 1428,
+            "mae": 1.235854341736694
+          },
+          "previous": {
+            "hits": 848,
+            "same": 1153,
+            "mae": 1.216666666666666
+          },
+          "nearest": {
+            "hits": 848,
+            "same": 1153,
+            "mae": 1.216666666666666
+          },
+          "selected": {
+            "hits": 848,
+            "same": 1153,
+            "mae": 1.216666666666666
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 766,
+          "up": 682,
+          "down": 693,
+          "flat": 17,
+          "calls_up": 710
+        }
+      },
+      "2022-09": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 831,
+            "same": 1428,
+            "mae": 1.3857142857142848
+          },
+          "previous": {
+            "hits": 830,
+            "same": 1138,
+            "mae": 1.3859943977591032
+          },
+          "nearest": {
+            "hits": 830,
+            "same": 1138,
+            "mae": 1.3859943977591032
+          },
+          "selected": {
+            "hits": 830,
+            "same": 1138,
+            "mae": 1.3859943977591032
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 695,
+          "up": 739,
+          "down": 631,
+          "flat": 22,
+          "calls_up": 669
+        }
+      },
+      "2022-10": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 409,
+            "same": 1428,
+            "mae": 3.395798319327733
+          },
+          "previous": {
+            "hits": 406,
+            "same": 1135,
+            "mae": 3.3862745098039233
+          },
+          "nearest": {
+            "hits": 406,
+            "same": 1135,
+            "mae": 3.3862745098039233
+          },
+          "selected": {
+            "hits": 406,
+            "same": 1135,
+            "mae": 3.3862745098039233
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 594,
+          "up": 775,
+          "down": 605,
+          "flat": 12,
+          "calls_up": 672
+        }
+      },
+      "2022-11": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 522,
+            "same": 1428,
+            "mae": 2.935994397759104
+          },
+          "previous": {
+            "hits": 541,
+            "same": 1109,
+            "mae": 2.899439775910365
+          },
+          "nearest": {
+            "hits": 541,
+            "same": 1109,
+            "mae": 2.899439775910365
+          },
+          "selected": {
+            "hits": 541,
+            "same": 1109,
+            "mae": 2.899439775910365
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 702,
+          "up": 634,
+          "down": 732,
+          "flat": 26,
+          "calls_up": 886
+        }
+      },
+      "2022-12": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 769,
+            "same": 1428,
+            "mae": 1.43235294117647
+          },
+          "previous": {
+            "hits": 773,
+            "same": 1221,
+            "mae": 1.4308123249299716
+          },
+          "nearest": {
+            "hits": 773,
+            "same": 1221,
+            "mae": 1.4308123249299716
+          },
+          "selected": {
+            "hits": 773,
+            "same": 1221,
+            "mae": 1.4308123249299716
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 676,
+          "up": 650,
+          "down": 722,
+          "flat": 20,
+          "calls_up": 285
+        }
+      },
+      "2023-01": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 720,
+            "same": 1428,
+            "mae": 1.5137254901960775
+          },
+          "previous": {
+            "hits": 728,
+            "same": 1121,
+            "mae": 1.5037815126050411
+          },
+          "nearest": {
+            "hits": 728,
+            "same": 1121,
+            "mae": 1.5037815126050411
+          },
+          "selected": {
+            "hits": 728,
+            "same": 1121,
+            "mae": 1.5037815126050411
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 751,
+          "up": 623,
+          "down": 747,
+          "flat": 22,
+          "calls_up": 564
+        }
+      },
+      "2023-02": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 777,
+            "same": 1428,
+            "mae": 1.360084033613446
+          },
+          "previous": {
+            "hits": 803,
+            "same": 1235,
+            "mae": 1.33249299719888
+          },
+          "nearest": {
+            "hits": 803,
+            "same": 1235,
+            "mae": 1.33249299719888
+          },
+          "selected": {
+            "hits": 803,
+            "same": 1235,
+            "mae": 1.33249299719888
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 724,
+          "up": 705,
+          "down": 662,
+          "flat": 25,
+          "calls_up": 791
+        }
+      },
+      "2023-03": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 752,
+            "same": 1428,
+            "mae": 1.4952380952380941
+          },
+          "previous": {
+            "hits": 762,
+            "same": 1140,
+            "mae": 1.4994397759103635
+          },
+          "nearest": {
+            "hits": 762,
+            "same": 1140,
+            "mae": 1.4994397759103635
+          },
+          "selected": {
+            "hits": 762,
+            "same": 1140,
+            "mae": 1.4994397759103635
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 673,
+          "up": 672,
+          "down": 699,
+          "flat": 21,
+          "calls_up": 487
+        }
+      },
+      "2023-04": {
+        "price": {
+          "samples": 1362,
+          "rule": 1,
+          "flat": {
+            "hits": 403,
+            "same": 1362,
+            "mae": 3.070778267254039
+          },
+          "previous": {
+            "hits": 403,
+            "same": 1066,
+            "mae": 3.0656387665198257
+          },
+          "nearest": {
+            "hits": 403,
+            "same": 1066,
+            "mae": 3.0656387665198257
+          },
+          "selected": {
+            "hits": 403,
+            "same": 1066,
+            "mae": 3.0656387665198257
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1326,
+          "hits": 706,
+          "up": 563,
+          "down": 746,
+          "flat": 17,
+          "calls_up": 330
+        }
+      },
+      "2023-05": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 764,
+            "same": 1428,
+            "mae": 1.3478991596638668
+          },
+          "previous": {
+            "hits": 775,
+            "same": 1209,
+            "mae": 1.3253501400560237
+          },
+          "nearest": {
+            "hits": 775,
+            "same": 1209,
+            "mae": 1.3253501400560237
+          },
+          "selected": {
+            "hits": 775,
+            "same": 1209,
+            "mae": 1.3253501400560237
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 840,
+          "up": 599,
+          "down": 774,
+          "flat": 19,
+          "calls_up": 295
+        }
+      },
+      "2023-06": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 484,
+            "same": 1428,
+            "mae": 3.251680672268908
+          },
+          "previous": {
+            "hits": 481,
+            "same": 1146,
+            "mae": 3.248039215686276
+          },
+          "nearest": {
+            "hits": 481,
+            "same": 1146,
+            "mae": 3.248039215686276
+          },
+          "selected": {
+            "hits": 481,
+            "same": 1146,
+            "mae": 3.248039215686276
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 746,
+          "up": 771,
+          "down": 601,
+          "flat": 20,
+          "calls_up": 759
+        }
+      },
+      "2023-07": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 678,
+            "same": 1428,
+            "mae": 1.7491596638655447
+          },
+          "previous": {
+            "hits": 673,
+            "same": 1160,
+            "mae": 1.755322128851539
+          },
+          "nearest": {
+            "hits": 673,
+            "same": 1160,
+            "mae": 1.755322128851539
+          },
+          "selected": {
+            "hits": 673,
+            "same": 1160,
+            "mae": 1.755322128851539
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 739,
+          "up": 646,
+          "down": 720,
+          "flat": 26,
+          "calls_up": 806
+        }
+      },
+      "2023-08": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 449,
+            "same": 1428,
+            "mae": 3.040336134453782
+          },
+          "previous": {
+            "hits": 452,
+            "same": 1152,
+            "mae": 3.044677871148459
+          },
+          "nearest": {
+            "hits": 452,
+            "same": 1152,
+            "mae": 3.044677871148459
+          },
+          "selected": {
+            "hits": 452,
+            "same": 1152,
+            "mae": 3.044677871148459
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 819,
+          "up": 538,
+          "down": 837,
+          "flat": 17,
+          "calls_up": 416
+        }
+      },
+      "2023-09": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 719,
+            "same": 1428,
+            "mae": 1.5093837535014023
+          },
+          "previous": {
+            "hits": 712,
+            "same": 1150,
+            "mae": 1.5040616246498617
+          },
+          "nearest": {
+            "hits": 712,
+            "same": 1150,
+            "mae": 1.5040616246498617
+          },
+          "selected": {
+            "hits": 709,
+            "same": 1134,
+            "mae": 1.5057422969187693
+          },
+          "adjusted": 108
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 679,
+          "up": 659,
+          "down": 707,
+          "flat": 26,
+          "calls_up": 409
+        }
+      },
+      "2023-10": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 609,
+            "same": 1428,
+            "mae": 2.396498599439777
+          },
+          "previous": {
+            "hits": 629,
+            "same": 1150,
+            "mae": 2.388655462184875
+          },
+          "nearest": {
+            "hits": 629,
+            "same": 1150,
+            "mae": 2.388655462184875
+          },
+          "selected": {
+            "hits": 629,
+            "same": 1150,
+            "mae": 2.388655462184875
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 755,
+          "up": 610,
+          "down": 758,
+          "flat": 24,
+          "calls_up": 595
+        }
+      },
+      "2023-11": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 399,
+            "same": 1428,
+            "mae": 4.707703081232494
+          },
+          "previous": {
+            "hits": 397,
+            "same": 1127,
+            "mae": 4.724509803921569
+          },
+          "nearest": {
+            "hits": 397,
+            "same": 1127,
+            "mae": 4.724509803921569
+          },
+          "selected": {
+            "hits": 397,
+            "same": 1127,
+            "mae": 4.724509803921569
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 735,
+          "up": 837,
+          "down": 543,
+          "flat": 12,
+          "calls_up": 818
+        }
+      },
+      "2023-12": {
+        "price": {
+          "samples": 1303,
+          "rule": 1,
+          "flat": {
+            "hits": 443,
+            "same": 1303,
+            "mae": 3.3252494244052198
+          },
+          "previous": {
+            "hits": 455,
+            "same": 1013,
+            "mae": 3.3120491174213362
+          },
+          "nearest": {
+            "hits": 455,
+            "same": 1013,
+            "mae": 3.3120491174213362
+          },
+          "selected": {
+            "hits": 455,
+            "same": 1013,
+            "mae": 3.3120491174213362
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1231,
+          "hits": 774,
+          "up": 805,
+          "down": 412,
+          "flat": 14,
+          "calls_up": 802
+        }
+      },
+      "2024-01": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 490,
+            "same": 1428,
+            "mae": 3.7322128851540617
+          },
+          "previous": {
+            "hits": 491,
+            "same": 1186,
+            "mae": 3.7236694677871154
+          },
+          "nearest": {
+            "hits": 491,
+            "same": 1186,
+            "mae": 3.7236694677871154
+          },
+          "selected": {
+            "hits": 491,
+            "same": 1186,
+            "mae": 3.7236694677871154
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 732,
+          "up": 688,
+          "down": 690,
+          "flat": 14,
+          "calls_up": 890
+        }
+      },
+      "2024-02": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 144,
+            "same": 1428,
+            "mae": 1.9050280112076645
+          },
+          "previous": {
+            "hits": 144,
+            "same": 1310,
+            "mae": 1.8958403361380798
+          },
+          "nearest": {
+            "hits": 144,
+            "same": 1310,
+            "mae": 1.8958403361380798
+          },
+          "selected": {
+            "hits": 144,
+            "same": 1310,
+            "mae": 1.8958403361380798
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 662,
+          "up": 594,
+          "down": 798,
+          "flat": 0,
+          "calls_up": 450
+        }
+      },
+      "2024-03": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 60,
+            "same": 1428,
+            "mae": 6.7444397759121
+          },
+          "previous": {
+            "hits": 67,
+            "same": 1043,
+            "mae": 6.765756302522508
+          },
+          "nearest": {
+            "hits": 67,
+            "same": 1043,
+            "mae": 6.765756302522508
+          },
+          "selected": {
+            "hits": 67,
+            "same": 1043,
+            "mae": 6.765756302522508
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 741,
+          "up": 804,
+          "down": 588,
+          "flat": 0,
+          "calls_up": 827
+        }
+      },
+      "2024-04": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 109,
+            "same": 1428,
+            "mae": 3.0813305322144755
+          },
+          "previous": {
+            "hits": 109,
+            "same": 874,
+            "mae": 3.049873949579518
+          },
+          "nearest": {
+            "hits": 109,
+            "same": 874,
+            "mae": 3.049873949579518
+          },
+          "selected": {
+            "hits": 109,
+            "same": 874,
+            "mae": 3.049873949579518
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 781,
+          "up": 671,
+          "down": 720,
+          "flat": 1,
+          "calls_up": 327
+        }
+      },
+      "2024-05": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 101,
+            "same": 1428,
+            "mae": 2.7292156862742636
+          },
+          "previous": {
+            "hits": 109,
+            "same": 1125,
+            "mae": 2.7445658263290595
+          },
+          "nearest": {
+            "hits": 109,
+            "same": 1125,
+            "mae": 2.7445658263290595
+          },
+          "selected": {
+            "hits": 109,
+            "same": 1125,
+            "mae": 2.7445658263290595
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 610,
+          "up": 740,
+          "down": 651,
+          "flat": 1,
+          "calls_up": 1007
+        }
+      },
+      "2024-06": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 174,
+            "same": 1428,
+            "mae": 1.2342296918800635
+          },
+          "previous": {
+            "hits": 178,
+            "same": 1238,
+            "mae": 1.2220448179313967
+          },
+          "nearest": {
+            "hits": 178,
+            "same": 1238,
+            "mae": 1.2220448179313967
+          },
+          "selected": {
+            "hits": 178,
+            "same": 1238,
+            "mae": 1.2220448179313967
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 777,
+          "up": 724,
+          "down": 664,
+          "flat": 4,
+          "calls_up": 825
+        }
+      },
+      "2024-07": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 100,
+            "same": 1428,
+            "mae": 3.3867787114874446
+          },
+          "previous": {
+            "hits": 99,
+            "same": 1264,
+            "mae": 3.3929131652691917
+          },
+          "nearest": {
+            "hits": 99,
+            "same": 1264,
+            "mae": 3.3929131652691917
+          },
+          "selected": {
+            "hits": 99,
+            "same": 1264,
+            "mae": 3.3929131652691917
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 762,
+          "up": 636,
+          "down": 755,
+          "flat": 1,
+          "calls_up": 509
+        }
+      },
+      "2024-08": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 61,
+            "same": 1428,
+            "mae": 6.807254901960694
+          },
+          "previous": {
+            "hits": 73,
+            "same": 942,
+            "mae": 6.810084033614425
+          },
+          "nearest": {
+            "hits": 73,
+            "same": 942,
+            "mae": 6.810084033614425
+          },
+          "selected": {
+            "hits": 73,
+            "same": 942,
+            "mae": 6.810084033614425
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 880,
+          "up": 622,
+          "down": 770,
+          "flat": 0,
+          "calls_up": 430
+        }
+      },
+      "2024-09": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 90,
+            "same": 1428,
+            "mae": 2.7390616246515407
+          },
+          "previous": {
+            "hits": 93,
+            "same": 1207,
+            "mae": 2.725476190478393
+          },
+          "nearest": {
+            "hits": 93,
+            "same": 1207,
+            "mae": 2.725476190478393
+          },
+          "selected": {
+            "hits": 93,
+            "same": 1207,
+            "mae": 2.725476190478393
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 771,
+          "up": 638,
+          "down": 754,
+          "flat": 0,
+          "calls_up": 659
+        }
+      },
+      "2024-10": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 104,
+            "same": 1428,
+            "mae": 3.332086834731952
+          },
+          "previous": {
+            "hits": 105,
+            "same": 1264,
+            "mae": 3.343179271707159
+          },
+          "nearest": {
+            "hits": 105,
+            "same": 1264,
+            "mae": 3.343179271707159
+          },
+          "selected": {
+            "hits": 105,
+            "same": 1264,
+            "mae": 3.343179271707159
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 816,
+          "up": 634,
+          "down": 757,
+          "flat": 1,
+          "calls_up": 173
+        }
+      },
+      "2024-11": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 93,
+            "same": 1428,
+            "mae": 3.2940336134453
+          },
+          "previous": {
+            "hits": 92,
+            "same": 1191,
+            "mae": 3.3050980392143043
+          },
+          "nearest": {
+            "hits": 92,
+            "same": 1191,
+            "mae": 3.3050980392143043
+          },
+          "selected": {
+            "hits": 92,
+            "same": 1191,
+            "mae": 3.3050980392143043
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 747,
+          "up": 717,
+          "down": 673,
+          "flat": 2,
+          "calls_up": 543
+        }
+      },
+      "2024-12": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 46,
+            "same": 1428,
+            "mae": 53.50546218487395
+          },
+          "previous": {
+            "hits": 35,
+            "same": 329,
+            "mae": 53.523109243697476
+          },
+          "nearest": {
+            "hits": 35,
+            "same": 329,
+            "mae": 53.523109243697476
+          },
+          "selected": {
+            "hits": 35,
+            "same": 329,
+            "mae": 53.523109243697476
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 579,
+          "up": 674,
+          "down": 716,
+          "flat": 2,
+          "calls_up": 869
+        }
+      },
+      "2025-01": {
+        "price": {
+          "samples": 1343,
+          "rule": 1,
+          "flat": {
+            "hits": 99,
+            "same": 1343,
+            "mae": 14.219359642591213
+          },
+          "previous": {
+            "hits": 107,
+            "same": 604,
+            "mae": 14.217423678332093
+          },
+          "nearest": {
+            "hits": 107,
+            "same": 604,
+            "mae": 14.217423678332093
+          },
+          "selected": {
+            "hits": 107,
+            "same": 604,
+            "mae": 14.217423678332093
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1294,
+          "hits": 617,
+          "up": 626,
+          "down": 666,
+          "flat": 2,
+          "calls_up": 933
+        }
+      },
+      "2025-02": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 26,
+            "same": 1428,
+            "mae": 57.30448179271709
+          },
+          "previous": {
+            "hits": 41,
+            "same": 189,
+            "mae": 57.32899159663866
+          },
+          "nearest": {
+            "hits": 41,
+            "same": 189,
+            "mae": 57.32899159663866
+          },
+          "selected": {
+            "hits": 41,
+            "same": 189,
+            "mae": 57.32899159663866
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 708,
+          "up": 637,
+          "down": 753,
+          "flat": 2,
+          "calls_up": 231
+        }
+      },
+      "2025-03": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 56,
+            "same": 1428,
+            "mae": 49.4750700280112
+          },
+          "previous": {
+            "hits": 43,
+            "same": 303,
+            "mae": 49.464845938375355
+          },
+          "nearest": {
+            "hits": 43,
+            "same": 303,
+            "mae": 49.464845938375355
+          },
+          "selected": {
+            "hits": 43,
+            "same": 303,
+            "mae": 49.464845938375355
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 661,
+          "up": 730,
+          "down": 659,
+          "flat": 3,
+          "calls_up": 763
+        }
+      },
+      "2025-04": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 97,
+            "same": 1428,
+            "mae": 24.747619047619043
+          },
+          "previous": {
+            "hits": 82,
+            "same": 447,
+            "mae": 24.697338935574223
+          },
+          "nearest": {
+            "hits": 82,
+            "same": 447,
+            "mae": 24.697338935574223
+          },
+          "selected": {
+            "hits": 82,
+            "same": 447,
+            "mae": 24.697338935574223
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 623,
+          "up": 542,
+          "down": 847,
+          "flat": 3,
+          "calls_up": 581
+        }
+      },
+      "2025-05": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 143,
+            "same": 1428,
+            "mae": 9.740476190476192
+          },
+          "previous": {
+            "hits": 139,
+            "same": 431,
+            "mae": 9.78963585434174
+          },
+          "nearest": {
+            "hits": 139,
+            "same": 431,
+            "mae": 9.78963585434174
+          },
+          "selected": {
+            "hits": 139,
+            "same": 431,
+            "mae": 9.78963585434174
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 787,
+          "up": 535,
+          "down": 854,
+          "flat": 3,
+          "calls_up": 593
+        }
+      },
+      "2025-06": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 147,
+            "same": 1428,
+            "mae": 10.402521008403363
+          },
+          "previous": {
+            "hits": 139,
+            "same": 882,
+            "mae": 10.378291316526612
+          },
+          "nearest": {
+            "hits": 139,
+            "same": 882,
+            "mae": 10.378291316526612
+          },
+          "selected": {
+            "hits": 145,
+            "same": 766,
+            "mae": 10.397338935574231
+          },
+          "adjusted": 264
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 542,
+          "up": 722,
+          "down": 665,
+          "flat": 5,
+          "calls_up": 570
+        }
+      },
+      "2025-07": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 165,
+            "same": 1428,
+            "mae": 9.370168067226881
+          },
+          "previous": {
+            "hits": 154,
+            "same": 948,
+            "mae": 9.387815126050413
+          },
+          "nearest": {
+            "hits": 154,
+            "same": 948,
+            "mae": 9.387815126050413
+          },
+          "selected": {
+            "hits": 154,
+            "same": 948,
+            "mae": 9.387815126050413
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 697,
+          "up": 751,
+          "down": 634,
+          "flat": 7,
+          "calls_up": 570
+        }
+      },
+      "2025-08": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 98,
+            "same": 1428,
+            "mae": 19.74887955182072
+          },
+          "previous": {
+            "hits": 99,
+            "same": 619,
+            "mae": 19.72577030812324
+          },
+          "nearest": {
+            "hits": 99,
+            "same": 619,
+            "mae": 19.72577030812324
+          },
+          "selected": {
+            "hits": 99,
+            "same": 619,
+            "mae": 19.72577030812324
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 541,
+          "up": 797,
+          "down": 594,
+          "flat": 1,
+          "calls_up": 824
+        }
+      },
+      "2025-09": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 183,
+            "same": 1428,
+            "mae": 9.98207282913165
+          },
+          "previous": {
+            "hits": 172,
+            "same": 926,
+            "mae": 9.978991596638654
+          },
+          "nearest": {
+            "hits": 172,
+            "same": 926,
+            "mae": 9.978991596638654
+          },
+          "selected": {
+            "hits": 172,
+            "same": 926,
+            "mae": 9.978991596638654
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 708,
+          "up": 712,
+          "down": 675,
+          "flat": 5,
+          "calls_up": 686
+        }
+      },
+      "2025-10": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 149,
+            "same": 1428,
+            "mae": 12.671428571428565
+          },
+          "previous": {
+            "hits": 150,
+            "same": 782,
+            "mae": 12.683193277310918
+          },
+          "nearest": {
+            "hits": 150,
+            "same": 782,
+            "mae": 12.683193277310918
+          },
+          "selected": {
+            "hits": 150,
+            "same": 782,
+            "mae": 12.683193277310918
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 650,
+          "up": 648,
+          "down": 736,
+          "flat": 8,
+          "calls_up": 902
+        }
+      },
+      "2025-11": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 47,
+            "same": 1428,
+            "mae": 26.831792717086827
+          },
+          "previous": {
+            "hits": 55,
+            "same": 525,
+            "mae": 26.918627450980388
+          },
+          "nearest": {
+            "hits": 55,
+            "same": 525,
+            "mae": 26.918627450980388
+          },
+          "selected": {
+            "hits": 55,
+            "same": 525,
+            "mae": 26.918627450980388
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 786,
+          "up": 520,
+          "down": 872,
+          "flat": 0,
+          "calls_up": 180
+        }
+      },
+      "2025-12": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 150,
+            "same": 1428,
+            "mae": 12.412605042016805
+          },
+          "previous": {
+            "hits": 164,
+            "same": 758,
+            "mae": 12.392436974789916
+          },
+          "nearest": {
+            "hits": 164,
+            "same": 758,
+            "mae": 12.392436974789916
+          },
+          "selected": {
+            "hits": 164,
+            "same": 758,
+            "mae": 12.392436974789916
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 728,
+          "up": 586,
+          "down": 801,
+          "flat": 5,
+          "calls_up": 197
+        }
+      },
+      "2026-01": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 89,
+            "same": 1428,
+            "mae": 19.011064425770314
+          },
+          "previous": {
+            "hits": 99,
+            "same": 718,
+            "mae": 19.070308123249305
+          },
+          "nearest": {
+            "hits": 99,
+            "same": 718,
+            "mae": 19.070308123249305
+          },
+          "selected": {
+            "hits": 99,
+            "same": 718,
+            "mae": 19.070308123249305
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 759,
+          "up": 878,
+          "down": 510,
+          "flat": 4,
+          "calls_up": 1269
+        }
+      },
+      "2026-02": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 85,
+            "same": 1428,
+            "mae": 24.628431372549016
+          },
+          "previous": {
+            "hits": 89,
+            "same": 432,
+            "mae": 24.71120448179271
+          },
+          "nearest": {
+            "hits": 89,
+            "same": 432,
+            "mae": 24.71120448179271
+          },
+          "selected": {
+            "hits": 89,
+            "same": 432,
+            "mae": 24.71120448179271
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 822,
+          "up": 501,
+          "down": 891,
+          "flat": 0,
+          "calls_up": 627
+        }
+      },
+      "2026-03": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 180,
+            "same": 1428,
+            "mae": 9.395378151260502
+          },
+          "previous": {
+            "hits": 174,
+            "same": 698,
+            "mae": 9.405882352941175
+          },
+          "nearest": {
+            "hits": 174,
+            "same": 698,
+            "mae": 9.405882352941175
+          },
+          "selected": {
+            "hits": 174,
+            "same": 698,
+            "mae": 9.405882352941175
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 615,
+          "up": 628,
+          "down": 758,
+          "flat": 6,
+          "calls_up": 631
+        }
+      },
+      "2026-04": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 370,
+            "same": 1428,
+            "mae": 4.643697478991599
+          },
+          "previous": {
+            "hits": 372,
+            "same": 1070,
+            "mae": 4.635574229691879
+          },
+          "nearest": {
+            "hits": 372,
+            "same": 1070,
+            "mae": 4.635574229691879
+          },
+          "selected": {
+            "hits": 374,
+            "same": 1042,
+            "mae": 4.638235294117649
+          },
+          "adjusted": 156
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 763,
+          "up": 622,
+          "down": 754,
+          "flat": 16,
+          "calls_up": 594
+        }
+      },
+      "2026-05": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 332,
+            "same": 1428,
+            "mae": 4.589075630252098
+          },
+          "previous": {
+            "hits": 351,
+            "same": 965,
+            "mae": 4.58613445378151
+          },
+          "nearest": {
+            "hits": 351,
+            "same": 965,
+            "mae": 4.58613445378151
+          },
+          "selected": {
+            "hits": 351,
+            "same": 965,
+            "mae": 4.58613445378151
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 771,
+          "up": 667,
+          "down": 715,
+          "flat": 10,
+          "calls_up": 792
+        }
+      },
+      "2026-06": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 111,
+            "same": 1428,
+            "mae": 13.080812324929973
+          },
+          "previous": {
+            "hits": 119,
+            "same": 294,
+            "mae": 12.990056022408966
+          },
+          "nearest": {
+            "hits": 119,
+            "same": 294,
+            "mae": 12.990056022408966
+          },
+          "selected": {
+            "hits": 119,
+            "same": 294,
+            "mae": 12.990056022408966
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 817,
+          "up": 569,
+          "down": 817,
+          "flat": 6,
+          "calls_up": 328
+        }
+      },
+      "2026-07": {
+        "price": {
+          "samples": 1311,
+          "rule": 1,
+          "flat": {
+            "hits": 166,
+            "same": 1311,
+            "mae": 7.073073989321134
+          },
+          "previous": {
+            "hits": 177,
+            "same": 894,
+            "mae": 7.043783371472164
+          },
+          "nearest": {
+            "hits": 177,
+            "same": 894,
+            "mae": 7.043783371472164
+          },
+          "selected": {
+            "hits": 177,
+            "same": 894,
+            "mae": 7.043783371472164
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1239,
+          "hits": 632,
+          "up": 686,
+          "down": 544,
+          "flat": 9,
+          "calls_up": 859
+        }
+      },
+      "2026-08": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 384,
+            "same": 1428,
+            "mae": 3.7592436974789942
+          },
+          "previous": {
+            "hits": 385,
+            "same": 1127,
+            "mae": 3.7365546218487413
+          },
+          "nearest": {
+            "hits": 385,
+            "same": 1127,
+            "mae": 3.7365546218487413
+          },
+          "selected": {
+            "hits": 385,
+            "same": 1127,
+            "mae": 3.7365546218487413
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 720,
+          "up": 484,
+          "down": 893,
+          "flat": 15,
+          "calls_up": 573
+        }
+      },
+      "2026-09": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 252,
+            "same": 1428,
+            "mae": 7.022549019607844
+          },
+          "previous": {
+            "hits": 249,
+            "same": 806,
+            "mae": 7.060224089635854
+          },
+          "nearest": {
+            "hits": 249,
+            "same": 806,
+            "mae": 7.060224089635854
+          },
+          "selected": {
+            "hits": 249,
+            "same": 806,
+            "mae": 7.060224089635854
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 600,
+          "up": 766,
+          "down": 619,
+          "flat": 7,
+          "calls_up": 650
+        }
+      },
+      "2026-10": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 350,
+            "same": 1428,
+            "mae": 4.682492997198881
+          },
+          "previous": {
+            "hits": 340,
+            "same": 1062,
+            "mae": 4.714705882352943
+          },
+          "nearest": {
+            "hits": 340,
+            "same": 1062,
+            "mae": 4.714705882352943
+          },
+          "selected": {
+            "hits": 340,
+            "same": 1062,
+            "mae": 4.714705882352943
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 688,
+          "up": 695,
+          "down": 685,
+          "flat": 12,
+          "calls_up": 1016
+        }
+      },
+      "2026-11": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 223,
+            "same": 1428,
+            "mae": 7.62857142857143
+          },
+          "previous": {
+            "hits": 216,
+            "same": 971,
+            "mae": 7.6565826330532225
+          },
+          "nearest": {
+            "hits": 216,
+            "same": 971,
+            "mae": 7.6565826330532225
+          },
+          "selected": {
+            "hits": 216,
+            "same": 971,
+            "mae": 7.6565826330532225
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 721,
+          "up": 643,
+          "down": 738,
+          "flat": 11,
+          "calls_up": 598
+        }
+      },
+      "2026-12": {
+        "price": {
+          "samples": 1428,
+          "rule": 1,
+          "flat": {
+            "hits": 184,
+            "same": 1428,
+            "mae": 9.924369747899162
+          },
+          "previous": {
+            "hits": 177,
+            "same": 938,
+            "mae": 9.918487394957985
+          },
+          "nearest": {
+            "hits": 177,
+            "same": 938,
+            "mae": 9.918487394957985
+          },
+          "selected": {
+            "hits": 177,
+            "same": 938,
+            "mae": 9.918487394957985
+          },
+          "adjusted": 0
+        },
+        "direction": {
+          "scored": 1392,
+          "hits": 676,
+          "up": 591,
+          "down": 800,
+          "flat": 1,
+          "calls_up": 527
+        }
+      }
+    }
+  }
+}

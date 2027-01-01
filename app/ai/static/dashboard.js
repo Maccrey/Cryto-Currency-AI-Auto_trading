@@ -169,12 +169,68 @@ let priceSource = 'live',
   forecasts = null,
   forecastRequest = 0;
 
-const priceValue = (point) => point.raw ?? point.estimate;
-const priceLabel = (point) => number(priceValue(point), point.raw < 100000 ? 2 : 0);
+const priceValue = (point) => (point.rule == null ? (point.raw ?? point.estimate) : point.estimate);
+const priceLabel = (point) => number(priceValue(point), point.rule == null && point.raw < 100000 ? 2 : 0);
+const priceChange = (p) => (p.rule == null ? p.change : p.estimate / p.base - 1);
+const rate = (hits, total) => (total ? number((100 * hits) / total, 2) + '%' : '—');
+function priceStatus(point) {
+  if (point.status !== 'pending' || !point.window) return priceNames[point.status];
+  const elapsed = (Date.now() + offset) / 1000 - point.due;
+  return elapsed < 0 ? '결과 대기' : elapsed < 300 ? '집계 중' : '체결 확인 중';
+}
+function targetPeriod(point) {
+  return stamp(point.due) + (point.window ? '–' + stamp(point.due + 300) : '');
+}
+
+function showBenchmarks(result, live) {
+  const all = result?.benchmark,
+    previous = result?.previous;
+  $('priceBenchmarks').hidden = !all?.count && !result?.windowed;
+  const comparison = (s) =>
+    `${number(s.count)}건 · AI ${s.hits}건 (${rate(s.hits, s.count)}) · 현재가 유지 ${s.flat_hits}건 (${rate(s.flat_hits, s.count)})`;
+  set('sameTimeScore', all?.count ? '같은 시점 ' + comparison(all) : '5분 구간 첫 채점 대기');
+  set(
+    'newPriceScore',
+    live && previous?.count
+      ? `이전 15초 기준 · ${number(previous.hits)} / ${number(previous.count)}건 (${rate(previous.hits, previous.count)}) · 새 적중률에서 제외`
+      : '',
+  );
+  const rule = live ? '예상가에 한 번이라도 체결되면 적중' : '저장 시세에 예상가가 한 번이라도 있으면 적중';
+  set(
+    'priceDeviation',
+    (result?.windowed ? '1시간 뒤부터 5분간 ' + rule + ' · 오차는 구간 평균가 기준' : '이전 15초 기준') +
+      (all?.count ? ` · 평균 절대백분율 오차 ${number(100 * all.relative, 3)}%` : ''),
+  );
+}
+
+function showPriceMethod(point, live) {
+  const rule = point?.rule;
+  const method =
+    rule === 0
+      ? '직전 종가에 AI 변동분을 반영'
+      : rule === 1
+        ? '가장 가까운 호가'
+        : `${rule}호가 간격으로 조정`;
+  set(
+    'priceMethod',
+    rule == null
+      ? ''
+      : `AI 계산값 ${number(point.raw, 2)}원 · 학습한 추가 변동 ${percent(point.learned, 4)} · ${method} · 호가 단위 ${number(point.unit)}원` +
+          (point.estimate === point.base ? ' · 발행가는 당시 현재가와 같습니다.' : ''),
+  );
+  const v = data?.report?.price?.levels;
+  set(
+    'priceValidation',
+    !live || !v?.samples
+      ? ''
+      : `최근 모델의 시간순 모의 검증 ${number(v.samples)}건 · 적용 방식 ${rate(v.selected.hits, v.samples)} · 기본 호가 ${rate(v.nearest.hits, v.samples)} · 현재가 유지 ${rate(v.flat.hits, v.samples)}`,
+  );
+}
 
 function showPriceBasis(point, comparison, live, intervals) {
   const direct = point?.raw != null;
   $('priceBasis').hidden = !direct && !comparison?.count;
+  showPriceMethod(point, live);
   set(
     'priceMove',
     direct
@@ -183,14 +239,14 @@ function showPriceBasis(point, comparison, live, intervals) {
           '원 → ' +
           priceLabel(point) +
           '원 (' +
-          percent(point.change, 3) +
+          percent(priceChange(point), 3) +
           ')'
       : '1시간 가격 예측',
   );
   set(
     'priceComparison',
     comparison?.count
-      ? '평균 절대오차 · AI ' +
+      ? '보정 전 평균 절대오차 · AI ' +
           number(comparison.mae, 3) +
           '원 / 현재가 유지 ' +
           number(comparison.baseline_mae, 3) +
@@ -246,7 +302,7 @@ function showPriceBasis(point, comparison, live, intervals) {
           '건의 반올림 전 오차를 비교합니다. 원 단위로 기준가와 같았던 예측은 ' +
           number(comparison.same) +
           '건입니다.'
-      : '예측 시점에서 1시간이 지나면 같은 시점의 현재가를 유지한 경우와 오차를 비교합니다.',
+      : '첫 채점이 끝나면 예측 당시 현재가를 유지한 경우와 오차를 비교합니다.',
   );
 }
 
@@ -260,24 +316,33 @@ function showForecasts(result) {
     'priceTime',
     live
       ? target
-        ? (target.raw == null ? '1시간 환산가 · ' : '1시간 예상가 · ') + stamp(target.due)
+        ? (target.raw == null ? '1시간 환산가 · ' : '1시간 예상가 · ') + targetPeriod(target)
         : '1시간 예상가'
       : '과거 검증',
   );
   set(
     'estimated',
-    live ? (target ? priceLabel(target) + '원' : '—') : result ? number(result.points.length) + '건' : '—',
+    live
+      ? target
+        ? priceLabel(target) + '원'
+        : '—'
+      : result
+        ? number(result.hits + result.misses) + '건'
+        : '—',
   );
   showPriceBasis(live ? target : latest, result?.comparison, live, result?.intervals);
+  showBenchmarks(result, live);
   set('hitCount', number(result?.hits));
   set('missCount', number(result?.misses));
   set('waitCount', number(result?.pending));
-  set('accuracy', result?.accuracy == null ? '—' : number(result.accuracy * 100, 1) + '%');
+  set('accuracy', result?.accuracy == null ? '—' : number(result.accuracy * 100, 2) + '%');
   set('priceError', result?.mae == null ? '—' : number(result.mae, 2) + '원');
-  const note = (live ? '최근 7일' : '시간순 검증') + ' · 원 단위 일치';
+  const note =
+    (live ? '최근 7일' : '시간순 검증') +
+    (result?.windowed ? (live ? ' · 5분 체결' : ' · 5분 표본') : ' · 이전 기준');
   set('pricePeriod', note + (result?.missing ? ' · 시세 누락 ' + result.missing + '건 제외' : ''));
   $('pricePeriod').title =
-    '예상가와 실제가를 각각 원 단위로 반올림합니다. 겹치는 위치는 가장 최근 점만 표시하며 통계에는 모든 채점 결과를 반영합니다.';
+    '차트에서 점이 겹치면 최근 점을 표시합니다. 기록에서 각 예측과 채점 결과를 확인할 수 있습니다.';
   $('openLog').disabled = !result?.points.length;
   if ($('priceLog').open) {
     if (result?.points.length) renderLog(logPage);
@@ -301,16 +366,21 @@ function renderLog(page) {
     tr.title = '예측 시각 ' + stamp(item.issued, 'full') + ' KST';
     const error = item.actual == null ? null : item.actual - item.estimate;
     const values = [
-      stamp(item.due, 'full'),
+      item.window
+        ? stamp(item.due, 'full') + '–' + stamp(item.due + 300)
+        : '이전 · ' + stamp(item.due, 'full'),
       number(item.base),
       priceLabel(item),
-      percent(item.change, 3),
-      number(item.actual),
-      (error > 0 ? '+' : '') + number(error),
-      item.status === 'pending' ? '대기' : priceNames[item.status],
+      percent(priceChange(item), 3),
+      number(item.actual, item.window ? 2 : 0),
+      (error > 0 ? '+' : '') + number(error, item.window ? 2 : 0),
+      priceStatus(item),
+      number(item.window?.trades),
+      item.window?.trades ? number(item.window.low) + ' ~ ' + number(item.window.high) : '—',
+      stamp(item.window?.first_hit, 'clock'),
     ];
     for (const value of values) tr.insertCell().textContent = value;
-    tr.lastElementChild.style.color = priceColors[item.status];
+    tr.cells[6].style.color = priceColors[item.status];
   }
   set('logHeading', (priceSource === 'live' ? '실시간' : '과거 검증') + ' · 1시간 예상가');
   set('logPage', logPage + 1 + ' / ' + total + ' · ' + number(rows.length) + '건');
@@ -406,23 +476,23 @@ function markDetails(point) {
   return (
     (priceSource === 'live' ? '실시간' : '과거 검증') +
     ' · ' +
-    priceNames[point.status] +
+    priceStatus(point) +
     '\n' +
     stamp(point.issued, 'full') +
     ' → ' +
-    stamp(point.due) +
+    targetPeriod(point) +
     (point.raw == null
       ? '\n환산 예상 '
-      : '\n기준 ' + number(point.base) + '원 (' + percent(point.change, 3) + ')\n예상 ') +
+      : '\n기준 ' + number(point.base) + '원 (' + percent(priceChange(point), 3) + ')\n예상 ') +
     priceLabel(point) +
     '원' +
     (point.actual == null
       ? ''
-      : '  ·  실제 ' +
-        number(point.actual) +
-        '원\n원 단위 오차 ' +
+      : (point.window ? '  ·  5분 평균 ' : '  ·  이전 기준 실제 ') +
+        number(point.actual, point.window ? 2 : 0) +
+        '원\n오차 ' +
         (diff > 0 ? '+' : '') +
-        number(diff) +
+        number(diff, point.window ? 2 : 0) +
         '원')
   );
 }
@@ -1031,6 +1101,17 @@ function update(d) {
   set('ticks', number(report?.ticks));
   set('samples', number(report?.samples));
   set('feedback', number(report?.feedback));
+  const dir = report?.direction;
+  set(
+    'directionTraining',
+    dir
+      ? (dir.ready ? '방향 학습 ' : '방향 학습 자료 수집 중 · ') +
+          number(dir.samples) +
+          '건 · 이 중 실시간 채점 반영 ' +
+          number(dir.feedback) +
+          '건'
+      : '',
+  );
   $('samples').title = report?.imported
     ? '외부에서 불러온 모델입니다.'
     : report
@@ -1041,6 +1122,7 @@ function update(d) {
     !old || old.cutoff !== d.cutoff || old.imported !== d.imported || old.created !== d.created;
   if (modelChanged || (priceSource === 'live' && old.forecast_revision !== d.forecast_revision))
     loadForecasts();
+  if (modelChanged || old.forecast_revision !== d.forecast_revision) directionView.refresh(modelChanged);
   if (modelChanged || (series === 'demo' && old.at !== d.at)) returns();
 }
 async function fetchJson(url, market = currentMarket) {
@@ -1070,6 +1152,7 @@ async function loadState(market = currentMarket, navigation = null) {
       lastChart = 0;
       ++forecastRequest;
       showForecasts(null);
+      directionView.clear();
     }
     update(next);
     if (changed || !requestId) loadBars(true);
@@ -1129,6 +1212,7 @@ function tabs(id, select) {
     };
   }
 }
+const directionView = createDirectionView({ $, set, number, stamp, rate, tabs, fetchJson });
 tabs('period', (v) => {
   interval = v;
   loadBars(true);
@@ -1214,6 +1298,7 @@ $('refresh').onclick = async () => {
     loadState(),
     loadBars(),
     loadForecasts(),
+    directionView.refresh(true),
     new Promise((resolve) => setTimeout(resolve, 520)),
   ]);
   b.disabled = false;
@@ -1237,6 +1322,7 @@ setInterval(() => {
 setInterval(() => {
   if (!document.hidden) {
     loadBars();
+    directionView.retry();
     if (
       !forecasts ||
       (priceSource === 'live' &&

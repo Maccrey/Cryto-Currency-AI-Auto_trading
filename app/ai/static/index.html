@@ -6,9 +6,10 @@
     <meta name="theme-color" content="#090d17" />
     <title>Orbit · AI 트레이더</title>
     <link rel="icon" type="image/svg+xml" href="/assets/orbit.svg" />
-    <link rel="stylesheet" href="/assets/style.css?v=indicators" />
+    <link rel="stylesheet" href="/assets/style.css?v=direction-4h" />
     <script defer src="/assets/network.js"></script>
-    <script defer src="/assets/dashboard.js?v=loss-review"></script>
+    <script defer src="/assets/direction.js?v=direction-4h"></script>
+    <script defer src="/assets/dashboard.js?v=direction-4h"></script>
   </head>
   <body>
     <header>
@@ -92,7 +93,7 @@
             </div>
             <div class="forecast-score" aria-live="polite">
               <span>적중률 <b id="accuracy">—</b></span>
-              <span>평균 오차 <b id="priceError">—</b></span>
+              <span>평균 절대오차 <b id="priceError">—</b></span>
             </div>
           </div>
           <div class="forecast-row">
@@ -102,11 +103,18 @@
               <span class="miss">빗나감 <b id="missCount">—</b></span>
             </div>
             <button id="openLog" aria-haspopup="dialog" disabled>
-              <span id="pricePeriod">원 단위 일치</span> <b>기록 ›</b>
+              <span id="pricePeriod">1시간 예상가</span> <b>기록 ›</b>
             </button>
+          </div>
+          <div id="priceBenchmarks" hidden>
+            <div id="sameTimeScore"></div>
+            <div id="newPriceScore"></div>
+            <div id="priceDeviation"></div>
           </div>
           <details id="priceBasis" hidden>
             <summary><span id="priceMove"></span> <span id="priceComparison"></span></summary>
+            <p id="priceMethod"></p>
+            <p id="priceValidation"></p>
             <p id="priceFeatures"></p>
             <p id="priceRange"></p>
             <p id="rangeResults"></p>
@@ -119,20 +127,24 @@
             <button aria-label="기록 닫기" id="closeLog">×</button>
           </div>
           <p>
-            기준가는 예측 당시 가격입니다. 기준가가 없는 이전 기록은 예상 순수익률에서 가격을 환산했습니다.
-            적중 여부와 표의 오차는 예상가와 실제가를 각각 원 단위로 반올림해 계산합니다.
+            기준가는 예측 당시 가격입니다. 1시간 뒤부터 5분간 예상가에 한 번이라도 체결되면 적중입니다. 오차는
+            이 구간의 평균가와 비교합니다. 과거 검증은 저장된 시세 표본을 사용합니다. ‘이전’ 기록은 당시의 첫
+            시세 기준으로 채점하며 새 적중률에서 제외합니다.
           </p>
           <div id="logScroll">
             <table>
               <thead>
                 <tr>
-                  <th>목표 시각</th>
+                  <th>채점 구간</th>
                   <th>기준가</th>
                   <th>예상가</th>
                   <th>예상 변동</th>
-                  <th>실제가</th>
+                  <th>평균가</th>
                   <th>오차</th>
                   <th>결과</th>
+                  <th>체결 수 / 표본 수</th>
+                  <th>최저 ~ 최고</th>
+                  <th>첫 적중 시각</th>
                 </tr>
               </thead>
               <tbody id="logRows"></tbody>
@@ -209,10 +221,10 @@
             <div class="review-heading">상승 돌파 <b id="breakoutCount"></b></div>
             <p id="breakoutLearning"></p>
             <div id="breakoutRows"></div>
-            <small id="breakoutNote"
-              >최근 3건까지 표시합니다. 1시간 뒤 매도 가정은 왕복 비용만 적용한 비교값으로, 계좌 손익에서
-              제외됩니다.</small
-            >
+            <small id="breakoutNote">
+              최근 3건까지 표시합니다. 새 예측의 매도 가정은 1시간 뒤부터 5분간의 평균 체결가에 왕복 비용을
+              적용한 비교값으로, 계좌 손익에서 제외됩니다.
+            </small>
           </div>
         </details>
         <section id="position" aria-label="데모 계좌 보유 현황" hidden>
@@ -252,6 +264,58 @@
           <span>최근 학습 <time id="trained">—</time></span
           ><span>다음 학습 <time id="next">—</time></span>
         </div>
+      </section>
+      <section class="panel direction-panel" aria-labelledby="directionTitle">
+        <div class="row">
+          <h2 id="directionTitle">
+            <svg viewBox="0 0 24 24"><path d="M3 18 10 5l5 14 6-11M15 8h6v6" /></svg>
+            4시간 방향 예측
+          </h2>
+          <div class="tabs" id="directionSource" role="group" aria-label="4시간 방향 기록">
+            <button aria-pressed="true" data-value="live">실시간</button>
+            <button aria-pressed="false" data-value="replay">과거 검증</button>
+          </div>
+        </div>
+        <div class="direction-summary">
+          <div>
+            <strong id="directionNow">—</strong>
+            <span id="directionTime"></span>
+          </div>
+          <div>
+            <span id="directionRateLabel">실시간 적중률</span>
+            <strong id="directionRate">—</strong>
+            <span id="directionCount"></span>
+          </div>
+        </div>
+        <div id="directionLatest"></div>
+        <div id="directionTraining"></div>
+        <div
+          id="directionPlot"
+          tabindex="0"
+          role="slider"
+          aria-label="발행 순서별 4시간 방향 예측"
+          aria-valuemin="1"
+          aria-valuemax="1"
+          aria-valuenow="1"
+        >
+          <svg aria-hidden="true"></svg>
+          <span id="directionEmpty">방향 예측을 불러오는 중</span>
+        </div>
+        <div class="direction-tools">
+          <div class="legend">
+            <span class="pending">대기 <b id="dirPending">—</b></span>
+            <span class="hit">정답 <b id="dirHit">—</b></span>
+            <span class="miss">오답 <b id="dirMiss">—</b></span>
+            <span class="dir-flat">보합 <b id="dirFlat">—</b></span>
+          </div>
+          <div class="direction-pages">
+            <button id="dirBack" aria-label="이전 방향 예측 보기">‹</button>
+            <span id="directionPage"></span>
+            <button id="dirNext" aria-label="다음 방향 예측 보기">›</button>
+          </div>
+        </div>
+        <div id="directionDetail" aria-live="polite"></div>
+        <small id="directionNote"></small>
       </section>
       <section class="panel performance">
         <div class="row">

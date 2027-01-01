@@ -13,7 +13,8 @@ import zlib
 import numpy as np
 
 from app.ai.data import STEP, HORIZON, LOOKBACK
-from app.ai.model import DIRECT_VERSION, LEGACY_VERSION, Network, PREVIOUS_VERSION, SUPPORTED, VERSION
+from app.ai.model import (DIRECT_VERSION, LEGACY_VERSION, Network, PREVIOUS_VERSION,
+                          REFLECTION_VERSION, SUPPORTED, VERSION)
 from app.ai.price import PRICE_FEATURES, readout
 
 MAX_FILE = 128 * 1024
@@ -42,6 +43,8 @@ def dump_model(model, market, limits, cutoff, created):
     else:
         if model.trust is None:
             obj["version"] = DIRECT_VERSION
+        elif model.quote_rule is None:
+            obj["version"] = REFLECTION_VERSION
         obj["price_features"] = list(PRICE_FEATURES)
         obj["zero_price_move"] = float(readout(model.price_head, model.activations(np.zeros(14))[1],
                                                np.zeros(len(PRICE_FEATURES))))
@@ -92,8 +95,12 @@ def load_model(data, market, limits):
         if obj["version"] != LEGACY_VERSION:
             required.update(("breakout_adjustment", "forecast_scale", "neutral"))
         if obj["version"] == VERSION:
+            required.add("quote_rule")
+            if isinstance(fields, dict) and "direction_head" in fields:
+                required.add("direction_head")
+        if obj["version"] in (REFLECTION_VERSION, VERSION):
             required.add("trust")
-        if obj["version"] in (DIRECT_VERSION, VERSION):
+        if obj["version"] in (DIRECT_VERSION, REFLECTION_VERSION, VERSION):
             required.add("price_head")
             if obj.get("price_features") != list(PRICE_FEATURES) or type(obj.get("zero_price_move")) not in (int, float):
                 raise ValueError

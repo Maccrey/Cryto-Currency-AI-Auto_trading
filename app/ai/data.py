@@ -47,12 +47,25 @@ def connect(root: Path) -> sqlite3.Connection:
         CREATE TABLE IF NOT EXISTS price_replays(
           cutoff INTEGER PRIMARY KEY, replay TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS direction_replays(
+          cutoff INTEGER PRIMARY KEY, replay TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS direction_forecasts(
+          bucket INTEGER PRIMARY KEY, issued REAL NOT NULL, due REAL NOT NULL,
+          cutoff INTEGER NOT NULL, base REAL NOT NULL, probability REAL NOT NULL,
+          observed REAL, actual REAL, settled INTEGER NOT NULL DEFAULT 0, samples INTEGER
+        );
+        CREATE INDEX IF NOT EXISTS direction_due ON direction_forecasts(due) WHERE settled=0;
         CREATE TABLE IF NOT EXISTS price_forecasts(
           bucket INTEGER PRIMARY KEY, issued REAL NOT NULL, due REAL NOT NULL,
           cutoff INTEGER NOT NULL, base REAL NOT NULL, estimate INTEGER NOT NULL,
           observed REAL, actual REAL, settled INTEGER NOT NULL DEFAULT 0
         );
         CREATE INDEX IF NOT EXISTS forecast_due ON price_forecasts(due) WHERE settled=0;
+        CREATE TABLE IF NOT EXISTS price_windows(
+          bucket INTEGER PRIMARY KEY, result TEXT, attempts INTEGER NOT NULL DEFAULT 0,
+          retry REAL NOT NULL DEFAULT 0
+        );
         CREATE TABLE IF NOT EXISTS price_details(
           bucket INTEGER PRIMARY KEY, details TEXT NOT NULL
         );

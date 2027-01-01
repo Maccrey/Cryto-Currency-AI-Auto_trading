@@ -926,7 +926,7 @@ input[type='checkbox'] {
 }
 
 /* Forecast dots and their score share the candle panel. */
-.market {
+.market, .direction-panel {
   --waiting: #ffda54;
   --hit: #38df93;
   --miss: #ff4f63;
@@ -987,6 +987,19 @@ input[type='checkbox'] {
 .forecast-score,
 .legend {
   gap: 18px;
+  flex-wrap: wrap;
+}
+#priceBenchmarks {
+  line-height: 1.7;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+#sameTimeScore {
+  color: var(--text);
+}
+#newPriceScore {
+  color: #b8b3ff;
 }
 .forecast-panel b {
   margin-left: 5px;
@@ -1123,7 +1136,7 @@ input[type='checkbox'] {
   display: none;
 }
 #priceLog {
-  width: min(740px, calc(100% - 20px));
+  width: min(1060px, calc(100% - 20px));
   max-width: none;
   padding: 20px;
   color: var(--text);
@@ -1364,4 +1377,83 @@ html.expanded main {
   #decision.waiting {
     font-size: 16px;
   }
+}
+
+.direction-panel {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  color: var(--muted);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.direction-panel > .row,
+.direction-summary,
+.direction-tools,
+.direction-summary > div,
+.direction-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.direction-panel h2,
+.direction-panel b,
+#directionRate,
+#directionDetail {
+  color: var(--text);
+}
+.direction-summary, .direction-tools {
+  justify-content: space-between;
+}
+.direction-summary {
+  margin: 15px 0 6px;
+}
+.direction-summary strong {
+  font-size: 19px;
+  line-height: 1.3;
+}
+#directionNow.up { color: var(--up); }
+#directionNow.down { color: var(--down); }
+#directionPlot {
+  position: relative;
+  margin: 12px 0 8px;
+  height: 112px;
+  cursor: crosshair;
+  border-block: 1px solid var(--line);
+}
+#directionPlot:focus-visible {
+  outline: 2px solid var(--accent);
+}
+#directionPlot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  font-size: 11px;
+  font-weight: 600;
+}
+#directionEmpty:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.direction-panel .legend b { margin-left: 4px; }
+.legend .dir-flat { --marker: #a4b2cf; }
+.direction-pages button {
+  border: 1px solid var(--line);
+  font-size: 18px;
+  border-radius: 8px;
+  line-height: 1;
+  padding: 4px 10px 6px;
+}
+.direction-pages button:disabled { opacity: .35; }
+#directionDetail:not(:empty) { margin: 6px 0; }
+#directionTraining { color: #b8b3ff; margin-top: 3px; }
+#directionNote { font-size: 11px; }
+@media (max-width: 675px) {
+  .direction-panel { font-size: 11px; }
+  .direction-panel h2 { font-size: 14px; }
+  .direction-panel .tabs button { font-size: 11px; padding: 0 7px; }
+  .direction-summary > div { gap: 7px; }
+  .direction-summary strong { font-size: 16px; }
 }

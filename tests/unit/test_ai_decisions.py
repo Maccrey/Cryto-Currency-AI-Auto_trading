@@ -6,7 +6,7 @@ import sqlite3
 import numpy as np
 import pytest
 
-from app.ai import decisions
+from app.ai import decisions, target_windows
 from app.ai.data import DAY, HORIZON, LOOKBACK, MARKET, STEP, WEEK, Window, connect, windows
 from app.ai.model import LEGACY_VERSION, VERSION, Network, breakout, calibrate, entry_margins, train
 from app.ai.policy import TAPER_FROM, Account, Decision, Limits
@@ -248,9 +248,14 @@ def test_review_survives_restart_and_comparison_does_not_change_equity(tmp_path)
         again.on_tick(db, T+5, 1004., 1020., 0.)
         assert again.state()["decision_review"] == review
         again.on_tick(db, T+HORIZON+2, 1015., 1120., 0.)
+        assert again.state()["decision_review"]["recent"][0]["pending"]
+        now = T+HORIZON+STEP+1
+        job = target_windows.ready(db, now)
+        again.finish_price_window(db, job, [(T+HORIZON+2, 1015.), (now-1, 1009.)], now)
         state = again.state()
+        assert state["forecast_revision"] == now
         assert state["decision_review"]["recent"][0]["net"] == pytest.approx(
-            1015 / 1003 * engine.limits.factor - 1)
+            1012 / 1003 * engine.limits.factor - 1)
         assert state["demo"]["net"] == state["demo"]["fill_count"] == 0
         assert not db.execute("SELECT 1 FROM trades").fetchone()
         assert decisions.review(db, T+14*HORIZON)["breakouts"] == 0

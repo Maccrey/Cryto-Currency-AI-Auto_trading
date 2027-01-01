@@ -9,7 +9,7 @@ import pytest
 from app.ai import decisions, reflection
 from app.ai.data import DAY, HORIZON, MARKET, STEP, connect, windows
 from app.ai.forecasts import issue, settle
-from app.ai.model import DIRECT_VERSION, VERSION, Network, fit, outcomes, settled_returns, train
+from app.ai.model import DIRECT_VERSION, REFLECTION_VERSION, VERSION, Network, fit, outcomes, settled_returns, train
 from app.ai.policy import Account, Decision, Limits
 from app.ai.portable import dump_model, load_model
 from app.ai.runtime import Engine
@@ -135,7 +135,7 @@ def test_portable_trust_covers_four_contexts_and_rejects_bad_shapes_and_bounds()
     expected = model.neutral + (-.01-model.neutral) * model.trust
     payload = dump_model(model, MARKET, L, T, T+1)
     loaded, info, _ = load_model(payload, MARKET, L)
-    assert info["version"] == VERSION
+    assert info["version"] == REFLECTION_VERSION
     np.testing.assert_allclose(loaded.predict(x), expected)
     for bad in (None, [1.], [1., 1., 1., 1.1], [1., .49, 1., 1.]):
         obj = json.loads(payload)

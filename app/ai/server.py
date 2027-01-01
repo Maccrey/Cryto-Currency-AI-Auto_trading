@@ -14,6 +14,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.ai import direction
 from app.ai.data import MARKET, market_root
 from app.ai.forecasts import summary
 from app.ai.markets import Markets, Selection
@@ -196,5 +197,13 @@ def create_ai_app(settings):
         with closing(sqlite3.connect(uri, uri=True)) as db:
             cutoff = 0 if engine.imported_at and source == "replay" else engine.cutoff
             return summary(db, source, time.time(), cutoff)
+
+    @app.get("/api/directions")
+    def directions(source: Literal["live", "replay"] = "live", market: str | None = None):
+        engine = markets.get(market).engine
+        uri = (engine.root / "trader.sqlite3").resolve().as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(uri, uri=True)) as db:
+            cutoff = 0 if engine.imported_at and source == "replay" else engine.cutoff
+            return direction.summary(db, source, time.time(), cutoff)
 
     return app

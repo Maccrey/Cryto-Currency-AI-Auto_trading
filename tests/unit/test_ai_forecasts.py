@@ -5,6 +5,7 @@ import json
 import numpy as np
 import pytest
 
+from app.ai import target_windows
 from app.ai.data import DAY, HORIZON, LOOKBACK, STEP, WEEK, connect, windows
 from app.ai.forecasts import GRACE, implied_won, issue, replay_points, settle, summary
 from app.ai.model import Network, VERSION
@@ -105,10 +106,14 @@ def test_engine_records_the_trading_prediction_once_including_holds(tmp_path, mo
         row = summary(db, "live", T+4, engine.cutoff)["points"][0]
         assert row["estimate"] == implied_won(1000, decision.prediction, engine.limits.factor)
         assert row["due"] == DUE+1
-        first = engine.state()["forecast_revision"]
         engine.on_tick(db, DUE+2, 1004, 200, 0)
-        assert engine.state()["forecast_revision"] > first
-        assert summary(db, "live", DUE+2, T)["points"][0]["status"] == "miss"
+        assert summary(db, "live", DUE+2, T)["points"][0]["status"] == "pending"
+        assert target_windows.ready(db, DUE+STEP) is None
+        end = DUE+1+STEP
+        with db:
+            job = target_windows.ready(db, end)
+            assert target_windows.complete(db, job, [(DUE+2, 1004.)], end)
+        assert summary(db, "live", end, T)["points"][0]["status"] == "miss"
 
 
 def test_cleanup_tracks_forecasts_and_model_snapshots(tmp_path):

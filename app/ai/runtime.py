@@ -9,12 +9,13 @@ import fcntl
 import json
 import logging
 import math
+import sqlite3
 import threading
 import time
 
 import httpx
 
-from app.ai import decisions, reflection
+from app.ai import decisions, direction, reflection, target_windows
 from app.ai.data import DAY, LOOKBACK, MARKET, STEP, WEEK, connect, import_week, market_root, observations, windows
 from app.ai.forecasts import issue, price_info, settle
 from app.ai.indicators import adjust, indicators
@@ -78,8 +79,11 @@ def forecast(db, model, boundary, study, spot, error80, *, reviews=None):
         extra = inputs(bars, spot)
         values = indicators(bars)
         move = readout(model.price_head, signals[1], extra)
-        detail = price_info(spot, move, x, extra, error80)
+        detail = price_info(spot, move, x, extra, error80,
+                            rule=model.quote_rule if model.quote_rule is not None else 1)
         if detail:
+            if model.direction_head is not None:
+                detail["up4"] = direction.probability(model, signals[1], extra)
             detail["volume_share"] = volume_share(w, db)
             detail["indicators"] = values.tolist()
             if reviews and error80 is not None:
@@ -336,14 +340,45 @@ class Engine:
             return (int(loss["closed"] // STEP) + 1) * STEP
         return None
 
+    def finish_price_window(self, db, job, prints, now):
+        """Publish reviews only after the complete grade is durable."""
+        with db:
+            changed = target_windows.complete(db, job, prints, now)
+        if changed:
+            self.forecast_revision = now
+            self.decision_review = decisions.review(db, now)
+            self.loss_review = reflection.review(db, now)
+            self.publish()
+
     def run(self):
-        with (closing(connect(self.root)) as db, ThreadPoolExecutor(max_workers=1) as pool,
+        with (closing(connect(self.root)) as db, ThreadPoolExecutor(max_workers=2) as pool,
               httpx.Client(base_url=self.settings.upbit_base_url, timeout=4) as client):
             future, retry = None, 0
+            grading = None
             startup = True
             while not self.stop.is_set():
                 start = time.time()
                 with self.config_lock:
+                    if grading is not None and grading.done():
+                        try:
+                            prints = grading.result()
+                        except Exception:
+                            LOG.warning("Incomplete public trade history for %s", self.market)
+                            prints = None
+                        try:
+                            self.finish_price_window(db, job, prints, start)
+                        except sqlite3.Error:
+                            LOG.exception("Could not store price grade for %s", self.market)
+                        grading = None
+                    if grading is None:
+                        try:
+                            job = target_windows.ready(db, start)
+                        except sqlite3.Error:
+                            LOG.exception("Could not read pending forecasts for %s", self.market)
+                            job = None
+                        if job:
+                            grading = pool.submit(target_windows.fetch, self.settings.upbit_base_url,
+                                                  self.market, job, self.stop)
                     if future is not None and future.done():
                         try:
                             result = future.result()
@@ -455,9 +490,13 @@ class Engine:
             db.execute("INSERT INTO ticks VALUES(?,?,?)", (now, price, delta))
             record_volume(db, now, units, delta, price)
             settled = settle(db, now)
+            direction_settled = direction.settle(db, now)
             # Only old model files are allowed to derive a price from trading returns.
             legacy = prediction if self.model is not None and self.model.price_head is None else None
-            issued = issue(db, now, price, legacy, self.cutoff, self.limits.factor, detail=detail)
+            issued = issue(db, now, price, legacy, self.cutoff, self.limits.factor,
+                           detail=detail, windowed=True)
+            if detail and "up4" in detail:
+                issued = direction.issue(db, now, price, self.cutoff, detail["up4"]) or issued
             if first and decision.ts == now:
                 decisions.record(db, bucket, decision, price, self.limits, detected, margin)
             db.execute("INSERT OR REPLACE INTO portfolio VALUES(1,?)", (
@@ -468,7 +507,7 @@ class Engine:
                 db.execute("INSERT INTO trades VALUES(?,?,?,?,?,?,?,?,?,?)", trade)
             if first or trade:
                 db.execute("INSERT OR REPLACE INTO equity VALUES(?,?)", (int(now), value))
-        if issued or settled:
+        if issued or settled or direction_settled:
             self.forecast_revision = now
         if first or settled:
             self.decision_review = decisions.review(db, now)

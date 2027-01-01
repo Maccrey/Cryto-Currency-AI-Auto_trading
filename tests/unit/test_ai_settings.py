@@ -195,7 +195,7 @@ def test_reconfigure_during_fit_discards_stale_result(api, monkeypatch):
 
     class Pool:
         def __init__(self, max_workers):
-            assert max_workers == 1
+            assert max_workers == 2  # One fit and one public trade lookup can run concurrently.
 
         def __enter__(self):
             return self

@@ -8,6 +8,7 @@ from zipfile import ZipFile
 import numpy as np
 import pytest
 
+from app.ai import direction
 from app.ai.data import DAY, HORIZON, LOOKBACK, MARKET, STEP, connect, windows
 from app.ai.forecasts import issue, price_info, settle, summary
 from app.ai.model import Network, PREVIOUS_VERSION, VERSION, outcomes, train
@@ -134,6 +135,12 @@ def test_one_fitted_model_replay_runtime_and_download_agree(tmp_path):
         assert report["version"] == VERSION and report["price"]["samples"] > 360
         assert np.any(model.price_head[2, 16:-1])
         saved = summary(db, "replay", T, T)
+        assert saved["windowed"] and saved["window_seconds"] == 300
+        assert saved["hits"] == report["price"]["levels"]["selected"]["hits"]
+        directions = direction.summary(db, "replay", T, T)
+        assert directions["scored"] == report["direction"]["scored"] > 100
+        assert report["direction"]["ready"] and directions["hit"] == report["direction"]["hits"]
+        assert not direction.summary(db, "live", T, T)["points"]
         assert saved["comparison"]["count"] == report["price"]["evaluated"] > 100
         assert saved["comparison"]["mae"] == pytest.approx(report["price"]["mae"])
         assert saved["comparison"]["baseline_mae"] == pytest.approx(report["price"]["baseline_mae"])
@@ -152,6 +159,7 @@ def test_one_fitted_model_replay_runtime_and_download_agree(tmp_path):
         bundle = package(dump_model(model, MARKET, L, T, T+1))
         restored = load_model(bundle, MARKET, L)[0]
         np.testing.assert_array_equal(restored.price_head, model.price_head)
+        np.testing.assert_array_equal(restored.direction_head, model.direction_head)
         with ZipFile(BytesIO(bundle)) as archive:
             example = archive.read("PROMPT.md").decode().split("```python")[1].split("```")[0]
             code = {}
@@ -159,13 +167,17 @@ def test_one_fitted_model_replay_runtime_and_download_agree(tmp_path):
             path = tmp_path / "model.json"
             path.write_bytes(archive.read("model.json"))
             m, p = code["read_model"](path, MARKET)
-            assert code["estimate"](m, p, bars, spot) == pytest.approx((predicted, int(detail["raw"] + .5)))
+            assert code["estimate"](m, p, bars, spot) == pytest.approx((predicted, detail["level"]))
+            assert code["predict_up4"](p, bars, spot) == pytest.approx(detail["up4"])
             np.testing.assert_allclose(code["price_inputs"](bars, spot), inputs(bars, spot))
         old = T - KEEP_QUOTES - HORIZON - STEP
-        issue(db, old, spot, None, T, L.factor, detail=detail)
+        issue(db, old, spot, None, T, L.factor, detail=detail, windowed=True)
+        direction.issue(db, old-direction.DURATION, spot, T, detail["up4"])
+        db.execute("INSERT INTO direction_replays VALUES(?, '[]')", (T-DAY,))
         record_volume(db, old, 2., 2000., 1000.)
         maintain(db)
-        for table in ("price_details", "price_volumes"):
+        assert db.execute("SELECT cutoff FROM direction_replays").fetchall() == [(T,)]
+        for table in ("price_details", "price_volumes", "price_windows", "direction_forecasts"):
             assert not db.execute(f"SELECT 1 FROM {table}").fetchone()
 
 
