@@ -318,52 +318,6 @@
         <div id="directionDetail" aria-live="polite"></div>
         <small id="directionNote"></small>
       </section>
-      <section class="panel quality comparison" aria-labelledby="modelTitle">
-        <div class="row">
-          <h2 id="modelTitle">
-            <svg viewBox="0 0 24 24"><path d="M3 3v17h18M7 7h14M7 11h9M7 15h12" /></svg>
-            모델 비교
-          </h2>
-          <span id="qualityStatus"></span>
-        </div>
-        <div id="modelNames"></div>
-        <div id="modelScores"></div>
-        <div id="modelProgress">
-          <div class="row">
-            <b id="qualityTrial"></b><span id="reviewCounts"></span>
-          </div>
-          <progress id="reviewProgress" aria-label="교체 평가에 필요한 예측 수"></progress>
-          <p id="reviewHint"></p>
-        </div>
-        <aside id="lastDecision" hidden>
-          <div class="row">
-            <h3 id="decisionTitle"></h3><span id="decisionWhen"></span>
-          </div>
-          <div id="decisionNames"></div>
-          <ul id="decisionReasons"></ul>
-          <details>
-            <summary>직전 평가 수치 보기</summary>
-            <div id="qualityScore"></div>
-          </details>
-        </aside>
-        <details>
-          <summary>어떤 경우에 새 모델로 바꾸나요?</summary>
-          <p>가격과 방향 중 하나 이상을 더 많이 맞히고, 나머지도 이전만큼 맞혀야 합니다.
-            상승과 하락을 따로 채점한 뒤 두 적중률의 평균도 확인합니다.</p>
-          <p>평균 가격 오차와 모의 계좌의 최대 낙폭이 커지거나, 비용을 뺀 모의 수익률이 떨어지면 바꾸지 않습니다.
-            최대 낙폭은 계좌가 최고점에서 가장 많이 떨어진 비율입니다.</p>
-        </details>
-        <details id="qualityLevels" hidden>
-          <summary id="qualityQuote">새 모델의 가격별 체결 확률</summary>
-          <div id="qualityChoices"></div>
-          <small>5분 동안 여러 가격에서 거래될 수 있어 확률의 합은 100%를 넘을 수 있습니다. 새 모델은 평가 중에 주문하지 않습니다.</small>
-        </details>
-        <details id="trainingDetails">
-          <summary>최근 학습에 쓴 자료와 틀린 예측</summary>
-          <p id="qualityFeedback"></p>
-          <p id="qualityContext"></p>
-        </details>
-      </section>
       <section class="panel quality" aria-labelledby="qualityTitle">
         <div class="row">
           <h2 id="qualityTitle">
@@ -418,6 +372,52 @@
           <div class="tip" hidden></div>
         </div>
         <div class="foot"><span id="explain"></span><span id="range"></span></div>
+      </section>
+      <section class="panel quality comparison" aria-labelledby="modelTitle">
+        <div class="row">
+          <h2 id="modelTitle">
+            <svg viewBox="0 0 24 24"><path d="M3 3v17h18M7 7h14M7 11h9M7 15h12" /></svg>
+            모델 비교
+          </h2>
+          <span id="qualityStatus"></span>
+        </div>
+        <div id="modelNames"></div>
+        <div id="modelScores"></div>
+        <div id="modelProgress">
+          <div class="row">
+            <b id="qualityTrial"></b><span id="reviewCounts"></span>
+          </div>
+          <progress id="reviewProgress" aria-label="교체 평가에 필요한 예측 수"></progress>
+          <p id="reviewHint"></p>
+        </div>
+        <aside id="lastDecision" hidden>
+          <div class="row">
+            <h3 id="decisionTitle"></h3><span id="decisionWhen"></span>
+          </div>
+          <div id="decisionNames"></div>
+          <ul id="decisionReasons"></ul>
+          <details>
+            <summary>직전 평가 수치 보기</summary>
+            <div id="qualityScore"></div>
+          </details>
+        </aside>
+        <details>
+          <summary>어떤 경우에 새 모델로 바꾸나요?</summary>
+          <p>가격과 방향 중 하나 이상을 더 많이 맞히고, 나머지도 이전만큼 맞혀야 합니다.
+            상승과 하락을 따로 채점한 뒤 두 적중률의 평균도 확인합니다.</p>
+          <p>평균 가격 오차와 모의 계좌의 최대 낙폭이 커지거나, 비용을 뺀 모의 수익률이 떨어지면 바꾸지 않습니다.
+            최대 낙폭은 계좌가 최고점에서 가장 많이 떨어진 비율입니다.</p>
+        </details>
+        <details id="qualityLevels" hidden>
+          <summary id="qualityQuote">새 모델의 가격별 체결 확률</summary>
+          <div id="qualityChoices"></div>
+          <small>5분 동안 여러 가격에서 거래될 수 있어 확률의 합은 100%를 넘을 수 있습니다. 새 모델은 평가 중에 주문하지 않습니다.</small>
+        </details>
+        <details id="trainingDetails">
+          <summary>최근 학습에 쓴 자료와 틀린 예측</summary>
+          <p id="qualityFeedback"></p>
+          <p id="qualityContext"></p>
+        </details>
       </section>
     </main>
   </body>

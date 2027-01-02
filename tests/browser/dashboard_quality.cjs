@@ -113,6 +113,10 @@ test('KST results and a frozen challenger remain separate from the deployed fore
   const plot = page.locator('#qualityPlot');
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 860 });
+    const comparison = page.locator('main > .comparison:last-child');
+    assert.ok(await comparison.isVisible());
+    const returns = await page.locator('main > .performance').boundingBox();
+    assert.ok((await comparison.boundingBox()).y >= returns.y + returns.height);
     assert.equal(await plot.locator('.quality-dot').count(), 89);
     await plot.press('Home');
     assert.match(await plot.getAttribute('aria-valuetext'), /01\/01 .*4시간 채점 대기/);
