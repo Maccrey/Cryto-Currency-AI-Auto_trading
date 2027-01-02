@@ -1292,7 +1292,10 @@ fullscreen.onclick = async () => {
 document.addEventListener('fullscreenchange', syncFullscreen);
 document.addEventListener('webkitfullscreenchange', syncFullscreen);
 document.addEventListener('webkitfullscreenerror', expandInTab);
-window.addEventListener('pageshow', syncFullscreen);
+window.addEventListener('pageshow', (event) => {
+  syncFullscreen();
+  if (event.persisted) directionView.showLatest();
+});
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && expandedInTab && !$('priceLog').open) {
     expandedInTab = false;
@@ -1304,6 +1307,7 @@ $('refresh').onclick = async () => {
   const b = $('refresh');
   b.disabled = true;
   b.classList.add('busy');
+  directionView.showLatest();
   await Promise.all([
     loadState(),
     loadBars(),

@@ -1447,11 +1447,27 @@ html.expanded main {
   padding: 4px 10px 6px;
 }
 .direction-pages button:disabled { opacity: .35; }
+#dirLatest {
+  padding: 0 10px;
+  height: 30px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #cbc7ff;
+  border-color: #565d86;
+}
+#dirLatest:disabled {
+  opacity: 1;
+  cursor: default;
+  color: var(--green);
+  background: #132c30;
+  border-color: #2a514e;
+}
 #directionDetail:not(:empty) { margin: 6px 0; }
 #directionTraining { color: #b8b3ff; margin-top: 3px; }
 #directionNote { font-size: 11px; }
 @media (max-width: 675px) {
   .direction-panel { font-size: 11px; }
+  .direction-pages { gap: 5px; }
   .direction-panel h2 { font-size: 14px; }
   .direction-panel .tabs button { font-size: 11px; padding: 0 7px; }
   .direction-summary > div { gap: 7px; }

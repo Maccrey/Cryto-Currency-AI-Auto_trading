@@ -10,7 +10,7 @@ function createDirectionView({ $, set, number, stamp, rate, tabs, fetchJson }) {
     request = 0,
     result = null,
     selected = -1,
-    follow = true,
+    pinnedIssued = null, // Only an explicit choice of an older prediction pauses live updates.
     dots = [];
   const side = (p) => (p.side === 'up' ? '▲ UP' : '▼ DOWN');
   const range = (p) => stamp(p.due, 'full') + ' – ' + stamp(p.due + 300);
@@ -81,19 +81,23 @@ function createDirectionView({ $, set, number, stamp, rate, tabs, fetchJson }) {
       set('directionEmpty', result ? '표시할 방향 예측이 없습니다.' : '방향 예측을 불러오는 중');
       set('directionPage', '—');
       set('directionDetail', '');
-      $('dirBack').disabled = $('dirNext').disabled = true;
+      $('dirBack').disabled = $('dirNext').disabled = $('dirLatest').disabled = true;
       return;
     }
-    if (follow || selected < 0) selected = rows.length - 1;
-    selected = Math.min(rows.length - 1, selected);
+    const last = rows.length - 1;
+    selected = pinnedIssued === null ? last : rows.findIndex((p) => p.issued === pinnedIssued);
+    if (selected < 0 || selected === last) {
+      pinnedIssued = null;
+      selected = last;
+    }
     const width = Math.max(200, chart.clientWidth),
       left = 51,
       right = width - 14;
     const size = Math.max(12, Math.min(108, Math.floor((right - left) / 11)));
-    const page = Math.floor((rows.length - 1 - selected) / size);
+    const page = Math.floor((last - selected) / size);
     const end = rows.length - page * size,
       start = Math.max(0, end - size);
-    const x = (i) => left + ((right - left) * (i - start)) / Math.max(1, end - start - 1);
+    const x = (i) => (end - start === 1 ? right : left + ((right - left) * (i - start)) / (end - start - 1));
     const y = (p) => (p.side === 'up' ? 25 : 72);
     let content = '';
     for (const [name, lane] of [
@@ -144,15 +148,15 @@ function createDirectionView({ $, set, number, stamp, rate, tabs, fetchJson }) {
         c +
         '" stroke="#101623"/>';
     }
-    content +=
-      '<text x="' + left + '" y="104" fill="#95a6bf">' + stamp(rows[start].issued, 'full') + '</text>';
     if (end - start > 1 && width > 245)
       content +=
-        '<text text-anchor="end" x="' +
-        right +
-        '" y="104" fill="#95a6bf">' +
-        stamp(rows[end - 1].issued, 'full') +
-        '</text>';
+        '<text x="' + left + '" y="104" fill="#95a6bf">' + stamp(rows[start].issued, 'full') + '</text>';
+    content +=
+      '<text text-anchor="end" x="' +
+      right +
+      '" y="104" fill="#95a6bf">' +
+      stamp(rows[end - 1].issued, 'full') +
+      '</text>';
     svg.setAttribute('viewBox', '0 0 ' + width + ' 112');
     svg.innerHTML = content;
     const label = describe(rows[selected]);
@@ -163,16 +167,24 @@ function createDirectionView({ $, set, number, stamp, rate, tabs, fetchJson }) {
     set('directionPage', '발행 순 ' + number(start + 1) + '–' + number(end) + ' / ' + number(rows.length));
     $('dirBack').disabled = start === 0;
     $('dirNext').disabled = end === rows.length;
+    $('dirLatest').disabled = pinnedIssued === null;
+    $('dirBack').onclick = () => select(start - 1);
+    // Land on the right edge of each page, even when the oldest page is only partly filled.
+    $('dirNext').onclick = () => select(end + size - 1);
   }
   function select(i) {
     if (!result?.points.length) return;
-    selected = Math.max(0, Math.min(i, result.points.length - 1));
-    follow = selected === result.points.length - 1;
+    const rows = result.points;
+    pinnedIssued = i >= rows.length - 1 ? null : rows[Math.max(0, i)].issued;
     render();
   }
-  $('dirBack').onclick = () => select(dots[0].i - 1);
-  $('dirNext').onclick = () => select(dots.at(-1).i + 1);
-  chart.addEventListener('pointerdown', (e) => {
+  function showLatest() {
+    pinnedIssued = null;
+    render();
+  }
+  $('dirLatest').onclick = showLatest;
+  // A vertical swipe across the chart should not pin a historical prediction.
+  chart.addEventListener('click', (e) => {
     if (!dots.length) return;
     const px = e.clientX - chart.getBoundingClientRect().left;
     select(dots.reduce((a, b) => (Math.abs(px - a.x) < Math.abs(px - b.x) ? a : b)).i);
@@ -188,9 +200,7 @@ function createDirectionView({ $, set, number, stamp, rate, tabs, fetchJson }) {
   function clear() {
     request++;
     result = null;
-    follow = true;
-    selected = -1;
-    render();
+    showLatest();
   }
   async function refresh(force = false) {
     if (!force && source !== 'live') return;
@@ -198,10 +208,6 @@ function createDirectionView({ $, set, number, stamp, rate, tabs, fetchJson }) {
     try {
       const next = await fetchJson('/api/directions?source=' + source);
       if (id !== request || next.source !== source) return;
-      if (!follow && result?.points[selected]) {
-        const issued = result.points[selected].issued;
-        selected = next.points.findIndex((p) => p.issued === issued);
-      }
       result = next;
       render();
     } catch {
@@ -217,6 +223,7 @@ function createDirectionView({ $, set, number, stamp, rate, tabs, fetchJson }) {
   });
   return {
     clear,
+    showLatest,
     refresh,
     retry() {
       if (
