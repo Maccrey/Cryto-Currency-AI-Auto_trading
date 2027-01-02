@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict
+from datetime import datetime, timedelta, timezone
 import json
 
 import numpy as np
@@ -10,7 +11,9 @@ from app.ai.data import DAY, HORIZON, STEP
 from app.ai.model import Network, SUPPORTED, simulate
 
 MIN_PAIRS = 144
+MIN_SIDE = 12
 MAX_TRIAL = 2*DAY
+KST = timezone(timedelta(hours=9))
 
 
 def review_time(report):
@@ -27,7 +30,10 @@ def load(db, reviewed):
     created, raw, weights, comparison, learned = row
     report = json.loads(raw)
     if comparison:
-        report.update(competition=json.loads(comparison), reviewed=reviewed, learned=learned)
+        review = json.loads(comparison)
+        if "last_decision" not in review:
+            review["last_decision"] = previous_decision(db, reviewed)
+        report.update(competition=review, reviewed=reviewed, learned=learned)
     return Network.loads(weights), report, created
 
 
@@ -42,30 +48,112 @@ def incumbent(db, cutoff, limits):
     return None
 
 
-def decide(scores):
-    """Require improvement on at least one target, no loss on the other or on the demo replay."""
-    if scores["paired"] < MIN_PAIRS or min(scores["up"], scores["down"]) < 12:
-        return "collecting"
+def shortfalls(scores):
+    return [f"{name} {scores[key]}건 / 최소 {minimum}건" for key, name, minimum in (
+        ("paired", "두 예측의 채점 완료", MIN_PAIRS), ("up", "실제 상승", MIN_SIDE),
+        ("down", "실제 하락", MIN_SIDE)) if scores[key] < minimum]
+
+
+def reasons(scores):
+    """One source of truth for the gate, the dashboard and Telegram."""
+    missing = shortfalls(scores)
+    if missing:
+        return missing
     old, new = scores["current"], scores["challenger"]
-    if (new["price"] >= old["price"] and new["direction"] >= old["direction"]
-            and new["price"]+new["direction"] > old["price"]+old["direction"]
-            and new["balanced"] >= old["balanced"] and new["mae"] <= old["mae"]
-            and new["net"] >= old["net"] and new["drawdown"] <= old["drawdown"]):
-        return "promoted"
-    return "retained"
+    issues = []
+    for key, label in (("price", "1시간 가격"), ("direction", "4시간 방향")):
+        if new[key] < old[key]:
+            issues.append(f"{label}을 {old[key]-new[key]}건 덜 맞혔습니다.")
+    if all(old[k] == new[k] for k in ("price", "direction")):
+        issues.append("가격과 방향 모두 맞힌 건수가 같아 개선이 없었습니다.")
+    if new["balanced"] < old["balanced"]:
+        issues.append("상승과 하락을 반씩 반영한 적중률이 낮아졌습니다.")
+    if new["mae"] > old["mae"]:
+        issues.append("예상 가격의 평균 오차가 커졌습니다.")
+    if new["net"] < old["net"]:
+        issues.append("비용을 뺀 모의 수익률이 낮아졌습니다.")
+    if new["drawdown"] > old["drawdown"]:
+        issues.append("모의 계좌의 최대 낙폭이 커졌습니다.")
+    return issues
 
 
-def paired(db, w, limits, active, candidate):
-    cutoff = int(w.boundaries[-1])
-    rows = db.execute("""SELECT t.bucket,f.estimate,f.actual,p.result,d.base,d.probability,d.actual,
+def decide(scores):
+    if shortfalls(scores):
+        return "collecting"
+    return "retained" if reasons(scores) else "promoted"
+
+
+def model_name(db, cutoff):
+    row = db.execute("SELECT json_extract(report,'$.version') FROM models WHERE cutoff=?", (cutoff,)).fetchone()
+    stamp = datetime.fromtimestamp(cutoff, KST).strftime("%Y-%m-%d %H:%M KST")
+    return f"{row[0] if row else '버전 기록 없음'} · {stamp}"
+
+
+def decision(db, when, active, evaluated, status, scores):
+    # Freeze the names before the next candidate replaces the evaluated one.
+    return dict(at=when, status=status, incumbent=model_name(db, active), proposed=model_name(db, evaluated),
+                reasons=reasons(scores), **{k: scores[k] for k in
+                    ("paired", "up", "down", "current", "challenger") if k in scores})
+
+
+def previous_decision(db, reviewed):
+    """Recover the last completed trial on upgrade, never a partial hourly review."""
+    row = db.execute("""SELECT reviewed,comparison FROM model_reviews WHERE reviewed<=?
+                         AND json_extract(comparison,'$.status') IN ('promoted','retained','insufficient')
+                         ORDER BY reviewed DESC LIMIT 1""", (reviewed,)).fetchone()
+    if not row:
+        return None
+    info = json.loads(row[1])
+    if info.get("last_decision"):
+        return info["last_decision"]
+    if not info.get("evaluated"):
+        return None
+    old = db.execute("SELECT active FROM model_trials WHERE candidate=? LIMIT 1", (info["evaluated"],)).fetchone()
+    if not old:
+        return None
+    return decision(db, row[0], old[0], info["evaluated"], info["status"], info)
+
+
+def calls(db, active, candidate, cutoff):
+    """Match issuance, model and price exactly. Each target has its own settlement clock."""
+    return db.execute("""SELECT t.bucket,f.estimate,
+                                CASE WHEN f.settled=1 AND f.observed<? AND p.result IS NOT NULL
+                                     THEN f.actual END,p.result,d.base,d.probability,
+                                CASE WHEN d.settled=1 AND d.observed<? THEN d.actual END,
                                 t.level,t.up,t.active_net,t.candidate_net,t.active_margin,t.candidate_margin
                          FROM model_trials t JOIN price_forecasts f USING(bucket)
                          JOIN price_windows p USING(bucket) JOIN direction_forecasts d USING(bucket)
                          WHERE t.active=? AND t.candidate=? AND t.issued>=? AND t.issued=f.issued
                            AND t.issued=d.issued AND f.cutoff=t.active AND d.cutoff=t.active
-                           AND f.observed<? AND d.observed<? AND f.actual IS NOT NULL AND d.actual IS NOT NULL
-                           AND p.result IS NOT NULL ORDER BY t.bucket""",
-                      (active, candidate, max(active, candidate)+STEP, cutoff, cutoff)).fetchall()
+                           AND d.base=f.base AND t.issued<? ORDER BY t.bucket""",
+                      (cutoff, cutoff, active, candidate, max(active, candidate)+STEP, cutoff))
+
+
+def progress(db, active, candidate, now):
+    """Show early price scores without counting them as completed four-hour pairs."""
+    price = dict(count=0, current=0, challenger=0)
+    direction = dict(count=0, current=0, challenger=0)
+    paired = up = down = 0
+    for _, old, mean, result, base, prob, final, new, other, *_ in calls(db, active, candidate, now):
+        if mean is not None:
+            levels = json.loads(result)["levels"]
+            price["count"] += 1
+            price["current"] += old in levels
+            price["challenger"] += new in levels
+        if final is not None:
+            direction["count"] += 1
+            direction["current"] += final != base and (prob >= .5) == (final > base)
+            direction["challenger"] += final != base and (other >= .5) == (final > base)
+            if mean is not None:
+                paired += 1
+                up += final > base
+                down += final < base
+    return dict(paired=paired, rises=up, falls=down, price=price, direction=direction)
+
+
+def paired(db, w, limits, active, candidate):
+    rows = [r for r in calls(db, active, candidate, int(w.boundaries[-1]))
+            if r[2] is not None and r[6] is not None]
     if not rows:
         return dict(paired=0, up=0, down=0)
     bucket, old, actual, results, base, up, final, level, prob, net, other, margin, other_margin = zip(*rows)
@@ -94,11 +182,13 @@ def compare(db, w, limits, report):
     cutoff = int(report["cutoff"])
     previous = incumbent(db, cutoff, limits)
     stats = dict(latest=report["adaptation"], feedback=report["direction"]["feedback"],
+                 equal_sides=report["direction"].get("equal_sides", False),
                  samples=report["samples"], losses=report["reflection"]["losses"])
     if previous is None:
         return dict(**stats, active=cutoff, candidate=None, status="initial", paired=0, validated=cutoff)
     active = previous["cutoff"]
     prior = previous.get("competition", {})
+    stats["last_decision"] = prior.get("last_decision")
     candidate = prior.get("candidate")
     eligible = report["adaptation"]["touch_ready"] and report["direction"]["ready"]
     # Only a completed fit with new, measured data can renew the review clock.
@@ -116,6 +206,7 @@ def compare(db, w, limits, report):
     if status == "collecting" and cutoff-candidate >= MAX_TRIAL:
         status = "insufficient"
     if status != "collecting":
+        stats["last_decision"] = decision(db, cutoff, active, candidate, status, scores)
         if status == "promoted":
             active = candidate
         candidate = cutoff if eligible else None

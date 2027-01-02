@@ -762,13 +762,13 @@ const messages = {
   edge: '예상 순수익률이 매수 기준을 넘지 않았습니다.',
   risk: '주문 금액이 손실 한도 또는 최소 주문 조건에 맞지 않습니다.',
   wait: '다음 5분봉 마감 시점을 기다립니다.',
-  cooldown: '청산 직후 재진입을 기다립니다.',
-  history: '연속된 시세와 학습 표본을 수집하고 있습니다.',
-  stale: '새 모델을 기다립니다.',
+  cooldown: '방금 매도를 마쳐 다음 매수까지 기다립니다.',
+  history: '예측에 필요한 시세를 모으고 있습니다.',
+  stale: '모델을 다시 평가할 때까지 매수를 쉽니다.',
   position: '보유 수량을 유지합니다.',
   paused: '신규 주문이 중지되어 있습니다.',
-  shock: '급격한 시세 변화로 진입을 보류합니다.',
-  minimum: '최소 매도 금액 미만입니다.',
+  shock: '가격이 급하게 변해 이번에는 매수하지 않습니다.',
+  minimum: '매도할 금액이 최소 주문액보다 적습니다.',
   time: '보유 시간 1시간이 지나 전량 청산했습니다.',
   stop: '손절 기준에 도달해 전량 청산했습니다.',
 };
@@ -779,7 +779,7 @@ const holdLabels = {
   wait: '주문 시간 경과',
   cooldown: '재진입 대기',
   history: '시세·학습 대기',
-  stale: '모델 만료',
+  stale: '모델 재평가 대기',
   position: '보유 유지',
   paused: '관찰 모드',
   shock: '시세 급변',
@@ -858,7 +858,7 @@ function reflectionReview(d) {
   if (skipped?.evaluated) {
     set(
       'skippedReview',
-      `기준 미달 후 1시간이 지난 ${skipped.evaluated}회 중 ${skipped.positive}회는 비용을 빼도 상승했습니다. ` +
+      `매수를 보류한 ${skipped.evaluated}회 중 ${skipped.positive}회는 1시간 뒤에 팔았다면 비용을 빼도 이익이었습니다. ` +
         '겹치는 구간이 있으며 손절과 분할 매도는 반영하지 않았습니다.',
     );
   }
@@ -888,7 +888,7 @@ function reflectionReview(d) {
   set(
     'reflectionPerformance',
     learning
-      ? `손실 학습 ${learning.losses}건 · 현재 보정 적용 ${learning.active.filter(Boolean).length}/4개 조건` +
+      ? `손실 ${learning.losses}건을 학습했습니다. 시장 상황 4가지 중 ${learning.active.filter(Boolean).length}가지에서 예측을 조정합니다.` +
           result
       : '첫 복기 학습 결과를 기다립니다.',
   );
@@ -929,7 +929,7 @@ function decisionReview(d) {
   );
   set(
     'bestSignal',
-    best ? '기준 미달 중 최고 ' + percent(best.net, 3) + ' / 당시 기준 ' + percent(best.edge, 3) : '',
+    best ? '매수를 보류한 시점 중 가장 높은 예상 수익률 ' + percent(best.net, 3) + ' / 당시 기준 ' + percent(best.edge, 3) : '',
   );
   set(
     'entryRule',
@@ -945,7 +945,7 @@ function decisionReview(d) {
   );
   set(
     'moveRequired',
-    '현재 비용 포함 매수 기준은 시세 상승률 ' + percent(d.required_move, 3) + ' 초과입니다.',
+    '거래 비용까지 고려하면 가격이 ' + percent(d.required_move, 3) + '보다 더 오를 것으로 예상해야 매수를 검토합니다.',
   );
   const comparison = d.report?.entry_comparison;
   $('entryComparison').hidden = !comparison;
@@ -1093,7 +1093,7 @@ function update(d) {
       : d.seeding
         ? '첫 학습에 사용할 지난 7일간의 1분봉을 모으고 있습니다.'
         : action.reason === 'stale'
-          ? '모델 검증 후 2시간이 지나 새 평가를 기다립니다.'
+          ? '마지막 평가 후 2시간이 지나 새 평가가 끝날 때까지 매수하지 않습니다.'
           : !d.enabled && !d.demo.open
             ? '매매는 꺼져 있습니다. 학습과 예측은 계속합니다.'
             : reason,

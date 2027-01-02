@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from app.ai import competition
 from app.ai.data import DAY, WEEK
 
 KST = 9*3600
@@ -51,8 +52,6 @@ def summary(db, now, review):
                             ORDER BY bucket DESC LIMIT 1""", args).fetchone()
         if row:
             trial = dict(issued=row[0], level=row[1], up=row[2], version=row[4], **json.loads(row[3]))
-            trial["paired"] = db.execute("""SELECT count(*) FROM model_trials t JOIN price_forecasts p USING(bucket)
-                    JOIN direction_forecasts d USING(bucket) WHERE t.active=? AND t.candidate=?
-                    AND t.issued=d.issued AND t.issued=p.issued AND p.actual IS NOT NULL AND d.actual IS NOT NULL
-                    AND d.cutoff=t.active AND p.cutoff=t.active""", args).fetchone()[0]
-    return dict(days=series, trial=trial)
+            trial.update(competition.progress(db, *args, now))
+    return dict(days=series, trial=trial, minimum_side=competition.MIN_SIDE,
+                last_decision=(review or {}).get("last_decision"))

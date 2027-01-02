@@ -329,3 +329,113 @@ def test_only_activated_models_trigger_an_update_for_this_pair(tmp_path):
         engine.alerts.close()
     assert len(gateway.messages) == 1
     assert all(word in gateway.messages[0] for word in ("KRW-ETH","4.00% (8/200)","61.00% (61/100)"))
+
+
+def test_live_comparison_grades_each_horizon_then_counts_complete_pairs(tmp_path):
+    active, candidate = T-DAY, T-STEP
+    with closing(connect(tmp_path)) as db, db:
+        save(db, active, QUOTED_VERSION)
+        save(db, candidate)
+        for i in range(5):
+            issued = T+i*STEP
+            forecasts.issue(db, issued, 1000, 0, active, 1, windowed=True)
+            direction.issue(db, issued, 1000, active, .4)
+            competition.record(db, issued, active, candidate, dict(level=1001, up4=.6), 0, 0, 0, 0)
+            due = issued+HORIZON
+            # The incumbent lies between prints but never traded at its price.
+            target_windows.complete(db, target_windows.ready(db, due+STEP),
+                                    [(due, 999), (due+1, 1001)], due+STEP)
+        db.execute("UPDATE direction_forecasts SET issued=issued+1 WHERE bucket=?", (T+2*STEP,))
+        db.execute("UPDATE price_forecasts SET cutoff=? WHERE bucket=?", (candidate, T+3*STEP))
+        db.execute("UPDATE price_forecasts SET actual=NULL WHERE bucket=?", (T+4*STEP,))
+        args = (db, active, candidate)
+        partial = competition.progress(*args, T+2*HORIZON)
+        assert partial["price"] == dict(count=2, current=0, challenger=2)
+        assert partial["paired"] == partial["direction"]["count"] == 0
+        for i, value in enumerate([1002, 1000]):
+            db.execute("INSERT INTO ticks VALUES(?,?,0)", (T+direction.DURATION+i*STEP, value))
+        end = T+5*HORIZON
+        direction.settle(db, end)
+        assert competition.progress(*args, end)["direction"]["count"] == 0
+        final = competition.progress(*args, end+1)
+        assert final["direction"] == dict(count=2, current=0, challenger=1)
+        assert (final["paired"], final["rises"], final["falls"]) == (2, 1, 0)
+        trial = quality.summary(db, end+1, dict(active=active, candidate=candidate))["trial"]
+        assert trial["up"] == .6 and trial["rises"] == 1 and trial["falls"] == 0
+        assert competition.progress(db, active, T, end+1)["price"]["count"] == 0
+
+
+def test_declined_candidate_names_and_reasons_survive_rotation_and_restart(tmp_path):
+    engine = Engine(cfg(tmp_path))
+    active, failed, next_model = T-2*DAY, T-DAY, T-STEP
+    old = dict(price=14, direction=77, balanced=.5, mae=3., net=.004, drawdown=.01, closed=2)
+    new = dict(price=17, direction=73, balanced=.49, mae=4., net=.002, drawdown=.02, closed=2)
+    review = dict(status="retained", paired=150, up=60, down=90, current=old, challenger=new,
+                  evaluated=failed, active=active, candidate=next_model, validated=next_model)
+    assert competition.decide(review) == "retained"
+    assert len(competition.reasons(review)) == 5
+    assert len(competition.reasons({**review, "challenger":old})) == 1
+    messages = []
+
+    class Fake:
+        def send_message(self, body):
+            messages.append(body)
+
+    with closing(connect(engine.root)) as db:
+        with db:
+            for t in (active, failed, next_model, T):
+                save(db, t)
+            competition.record(db, failed+STEP, active, failed, dict(level=1000, up4=.4), 0, 0, 0, 0)
+            # Existing data may predate the snapshot field and already be collecting the next trial.
+            db.execute("INSERT INTO model_reviews VALUES(?,?,?,?)",
+                       (next_model, active, next_model, json.dumps(review)))
+            collecting = dict(active=active, candidate=next_model, status="collecting", paired=1)
+            db.execute("INSERT INTO model_reviews VALUES(?,?,?,?)", (T, active, next_model, json.dumps(collecting)))
+        for _ in range(2):
+            info = competition.load(db, T)[1]
+            outcome = info["competition"]["last_decision"]
+            assert outcome["proposed"] == competition.model_name(db, failed)
+            assert outcome["incumbent"] == competition.model_name(db, active)
+            alerts = Notifications(engine, gateway=Fake())
+            try:
+                with db:
+                    alerts.queue_model(db, info, T+STEP)
+                alerts.deliver_models()
+            finally:
+                alerts.close()
+        assert len(messages) == 1
+        assert competition.model_name(db, next_model) not in messages[0]
+        for word in (outcome["proposed"], outcome["incumbent"], "KRW-XRP", "4시간 방향을 4건 덜",
+                     "평균 오차", "최대 낙폭", "수익률", "51.33% → 48.67%"):
+            assert word in messages[0]
+        assert "1시간 가격을" not in messages[0]
+
+
+def test_insufficient_data_names_missing_samples_and_does_not_claim_a_loss(tmp_path):
+    from app.ai.alerts import retained_message
+    with closing(connect(tmp_path)) as db:
+        scores = dict(paired=29, up=28, down=1)
+        info = competition.decision(db, T, T-3*DAY, T-2*DAY, "insufficient", scores)
+        text = retained_message(MARKET, info)
+        assert "48시간" in text and "부족" in text and "29건" in text and "하락 1건" in text
+        assert "덜 맞혔습니다" not in text and "0.00%" not in text
+
+
+def test_direction_weighting_must_help_in_both_periods_and_use_past_outcomes_only():
+    up = np.tile([False, True], 320)
+    original = np.full(len(up), .58)
+    better = np.where(up, .6, .4)
+    assert direction.use_equal_sides(original, better, up)
+    assert not direction.use_equal_sides(original[:150], better[:150], up[:150])
+    assert not direction.use_equal_sides(original, np.r_[original[:320], better[320:]], up)
+    assert not direction.use_equal_sides(original, better, np.ones_like(up))
+    study = object.__new__(direction.Study)
+    study.plain, study.equal = original, better
+    study.actual, study.base = np.where(up, 1001., 999.), np.full(len(up), 1000.)
+    study.observed = np.where(np.arange(len(up)) < 120, T-1, T)
+    assert not study.prefer_equal(T)
+    assert study.prefer_equal(T+1)
+    z = np.zeros((600, 27))
+    labels = np.arange(600) < 400
+    assert direction.fit(z, labels)[-1] > 0
+    assert abs(direction.fit(z, labels, equal_sides=True)[-1]) < 1e-10

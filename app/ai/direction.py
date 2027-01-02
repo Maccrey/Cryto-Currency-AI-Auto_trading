@@ -28,26 +28,42 @@ def probability(model, hidden, extra):
     return float(sigmoid(z @ model.direction_head[:-1] + model.direction_head[-1]))
 
 
-def fit(z, up):
+def fit(z, up, *, equal_sides=False):
     """Regularized logistic output. Consecutive 5m examples overlap for four hours."""
     if len(up) < MIN_TRAIN or not up.any() or up.all():
         return None
     x = np.column_stack((z, np.ones(len(z))))
-    ridge = np.eye(x.shape[1]) * len(x)
+    # Bound the influence of a rare side even during a sustained trend.
+    rate = np.clip(up.mean(), .25, .75)
+    importance = .5/np.where(up, rate, 1-rate) if equal_sides else np.ones(len(up))
+    ridge = np.eye(x.shape[1]) * importance.sum()
     ridge[-1, -1] *= .5
     weights = np.zeros(x.shape[1])
     for _ in range(4):
         p = sigmoid(x @ weights)
-        gradient = x.T @ (p-up) + ridge @ weights
-        curvature = (x.T * (p*(1-p))) @ x + ridge
+        gradient = x.T @ (importance*(p-up)) + ridge @ weights
+        curvature = (x.T * (importance*p*(1-p))) @ x + ridge
         weights -= np.linalg.solve(curvature, gradient)
     return weights
+
+
+def use_equal_sides(plain, equal, up):
+    """Do not trade one-sided bias for worse accuracy or less reliable probabilities."""
+    if len(up) < 12*(DURATION//STEP) or min(up.sum(), (~up).sum()) < 12:
+        return False
+    before, after = (p >= .5 for p in (plain, equal))
+    gain = (after == up).astype(int) - (before == up).astype(int)
+    half = len(up)//2
+    return bool(gain[:half].sum() > 0 and gain[half:].sum() > 0
+                and gain[up].mean()+gain[~up].mean() >= 0
+                and ((equal-up)**2).mean() <= ((plain-up)**2).mean())
 
 
 class Study:
     def __init__(self, window, base, extra, db=None):
         self.window, self.base, self.extra = window, base, extra
         self.issued, self.predicted = [np.full(len(base), np.nan) for _ in range(2)]
+        self.plain, self.equal = [np.full(len(base), np.nan) for _ in range(2)]
         ts, prices = window.ticks[:, :2].T
         idx = np.flatnonzero(np.isfinite(base))
         self.issued[idx] = ts[window.starts[idx]]
@@ -70,25 +86,42 @@ class Study:
                     self.live[i] = True
                     self.issued_up[i] = score
 
-    def train(self, model, head, cutoff):
+    def prefer_equal(self, cutoff):
+        known = ((self.observed < cutoff) & np.isfinite(self.actual) & (self.actual != self.base)
+                 & np.isfinite(self.plain) & np.isfinite(self.equal))
+        return use_equal_sides(self.plain[known], self.equal[known], self.actual[known] > self.base[known])
+
+    def training_rows(self, model, head, cutoff):
         mature = (self.observed < cutoff) & np.isfinite(self.actual) & (self.actual != self.base)
         hidden = model.activations(self.window.features[mature])[1]
         z = design(head, hidden, self.extra[mature])
-        return fit(z, self.actual[mature] > self.base[mature])
+        return z, self.actual[mature] > self.base[mature]
+
+    def train(self, model, head, cutoff):
+        return fit(*self.training_rows(model, head, cutoff), equal_sides=self.prefer_equal(cutoff))
 
     def fold(self, model, head, cutoff, take, hidden):
-        weights = self.train(model, head, cutoff)
-        if weights is not None:
-            z = design(head, hidden, self.extra[take])
-            self.predicted[take] = sigmoid(z @ weights[:-1] + weights[-1])
+        # Both fits see the same hidden layer. Select using earlier, settled
+        # out-of-fold calls only, then record both scores for later reviews.
+        x, up = self.training_rows(model, head, cutoff)
+        plain = fit(x, up)
+        if plain is None:
+            return
+        equal = fit(x, up, equal_sides=True)
+        selected = self.equal if self.prefer_equal(cutoff) else self.plain
+        z = design(head, hidden, self.extra[take])
+        self.plain[take] = sigmoid(z @ plain[:-1] + plain[-1])
+        self.equal[take] = sigmoid(z @ equal[:-1] + equal[-1])
+        self.predicted[take] = selected[take]
 
     def finish(self, model, cutoff):
+        use_equal = self.prefer_equal(cutoff)
         model.direction_head = self.train(model, model.price_head, cutoff)
         mature = (self.observed < cutoff) & np.isfinite(self.actual)
         moving = mature & (self.actual != self.base)
         tested = mature & np.isfinite(self.predicted)
         correct = ((self.predicted >= .5) == (self.actual > self.base)) & moving
-        return dict(ready=model.direction_head is not None, samples=int(moving.sum()),
+        return dict(ready=model.direction_head is not None, samples=int(moving.sum()), equal_sides=use_equal,
                     feedback=int((moving & self.live).sum()), scored=int(tested.sum()),
                     hits=int((tested & correct).sum()), flat=int((tested & ~moving).sum()),
                     up=int((tested & (self.actual > self.base)).sum()),

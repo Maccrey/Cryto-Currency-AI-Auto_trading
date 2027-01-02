@@ -8,14 +8,6 @@ function createQualityView({ $, set, number, stamp, rate, fetchJson }) {
     ['flat', 'price', '현재가 유지', '#9aacc9'],
     ['correct', 'direction', '4시간', '#55e0bd'],
   ];
-  const states = {
-    initial: '첫 모델 적용',
-    waiting: '학습 자료 수집 중',
-    collecting: '후보 검증 중',
-    retained: '기존 모델 유지',
-    promoted: '검증 통과 · 모델 교체',
-    insufficient: '자료 부족 · 기존 모델 유지',
-  };
   let days = [],
     index = -1,
     request = 0,
@@ -138,84 +130,198 @@ function createQualityView({ $, set, number, stamp, rate, fetchJson }) {
     render();
   });
   new ResizeObserver(render).observe(chart);
+  function node(tag, text, cls) {
+    const item = document.createElement(tag);
+    if (text != null) item.textContent = text;
+    if (cls) item.className = cls;
+    return item;
+  }
+
+  function scoreCard(title, score) {
+    const card = node('article', null, 'score-card');
+    const header = node('div', null, 'row');
+    header.append(node('h3', title));
+    card.append(header);
+    if (!score?.count) {
+      card.append(node('p', '아직 결과가 나온 예측이 없습니다.', 'no-scores'));
+      return card;
+    }
+    const n = score.count,
+      diff = score.challenger - score.current;
+    const change =
+      diff === 0
+        ? '동률'
+        : number(Math.abs(diff)) +
+          '건 ' +
+          (diff > 0 ? '더' : '덜') +
+          ' 맞힘 · ' +
+          (diff > 0 ? '+' : '−') +
+          number((Math.abs(diff) * 100) / n, 2) +
+          '%p';
+    header.append(node('span', change, 'score-change ' + (diff > 0 ? 'gain' : diff < 0 ? 'loss' : 'even')));
+    for (const [name, key] of [
+      ['새 모델', 'challenger'],
+      ['운영 모델', 'current'],
+    ]) {
+      const hits = score[key];
+      const line = node('div', null, 'score-line ' + key);
+      const bar = node('div', null, 'score-track');
+      bar.setAttribute('aria-hidden', 'true');
+      const fill = node('i');
+      fill.style.width = (100 * hits) / n + '%';
+      bar.append(fill);
+      line.append(
+        node('b', name),
+        bar,
+        node('strong', rate(hits, n)),
+        node('span', number(hits) + '/' + number(n) + '건'),
+      );
+      card.append(line);
+    }
+    return card;
+  }
+
+  function decision(info) {
+    const box = $('lastDecision');
+    box.hidden = !info;
+    if (!info) return;
+    const applied = info.status === 'promoted';
+    const short = info.status === 'insufficient';
+    set(
+      'decisionTitle',
+      applied
+        ? '직전 결과 · 새 모델로 교체'
+        : short
+          ? '직전 결과 · 평가 자료가 부족해 기존 모델 유지'
+          : '직전 결과 · 기존 모델을 유지한 이유',
+    );
+    set('decisionWhen', stamp(info.at, 'full') + ' KST · ' + number(info.paired) + '건 비교');
+    $('decisionNames').replaceChildren(
+      node('span', (applied ? '이전 모델 ' : '계속 사용 ') + info.incumbent),
+      node('span', (applied ? '새로 적용 ' : '적용하지 않음 ') + info.proposed),
+    );
+    const reasons = $('decisionReasons');
+    reasons.replaceChildren(...info.reasons.map((reason) => node('li', reason)));
+    reasons.hidden = !info.reasons.length;
+    const stats = $('qualityScore');
+    stats.parentElement.hidden = !info.paired || short;
+    stats.replaceChildren();
+    if (!info.paired || short) return;
+    const format = (key, v) =>
+      ['price', 'direction'].includes(key)
+        ? rate(v, info.paired) + ' (' + number(v) + '건)'
+        : key === 'mae'
+          ? number(v, 4) + '원'
+          : number(v * 100, key === 'balanced' ? 2 : 3) + '%';
+    for (const [key, label] of [
+      ['price', '1시간 가격'],
+      ['direction', '4시간 방향'],
+      ['balanced', '상승·하락별 적중률의 평균'],
+      ['mae', '평균 가격 오차'],
+      ['net', '비용을 뺀 모의 수익률'],
+      ['drawdown', '모의 최대 낙폭'],
+    ]) {
+      const line = node('div');
+      line.append(
+        node('span', label),
+        node('b', format(key, info.current[key]) + ' → ' + format(key, info.challenger[key])),
+      );
+      stats.append(line);
+    }
+    stats.prepend(node('p', '평가 당시 운영 모델 → 새 모델'));
+  }
+
   function details(d, result) {
     const report = d?.report,
       review = report?.competition,
       a = review?.latest;
-    const trial = result?.trial;
-    set(
-      'qualityStatus',
-      report ? '운영 ' + report.version + ' · ' + (states[review?.status] || '평가 대기') : '학습 준비 중',
-    );
-    set(
-      'qualityTrial',
-      review?.candidate && result
-        ? '후보 ' +
-            (trial?.version ? trial.version + ' · ' : '') +
-            stamp(review.candidate, 'full') +
-            ' · 동시 채점 ' +
-            number(trial?.paired ?? 0) +
-            ' / ' +
-            number(result.minimum) +
-            '건 이상 · 상승과 하락 각 12건 이상 필요'
-        : '',
-    );
-    const c = review?.current,
-      n = review?.challenger;
-    set(
-      'qualityScore',
-      c && n
-        ? '직전 평가 ' +
-            number(review.paired) +
-            '건 · 운영 → 후보 · 가격 ' +
-            rate(c.price, review.paired) +
-            ' → ' +
-            rate(n.price, review.paired) +
-            ' · 방향 ' +
-            rate(c.direction, review.paired) +
-            ' → ' +
-            rate(n.direction, review.paired) +
-            ' · 모의 수익률 ' +
-            number(c.net * 100, 3) +
-            '% → ' +
-            number(n.net * 100, 3) +
-            '%'
-        : '',
-    );
+    const trial = result?.trial,
+      comparing = !!(review?.candidate && result);
+    set('qualityStatus', comparing ? '실시간 비교 중' : report ? '새 모델 준비 중' : '학습 준비 중');
+    const names = $('modelNames'),
+      scores = $('modelScores');
+    names.replaceChildren();
+    scores.replaceChildren();
+    if (report)
+      names.append(
+        node(
+          'span',
+          '운영 모델  ' + report.version + ' · ' + stamp(report.cutoff, 'full') + ' KST',
+          'current',
+        ),
+      );
+    if (comparing) {
+      names.append(
+        node(
+          'span',
+          '새 모델  ' + (trial?.version || '첫 예측 대기') + ' · ' + stamp(review.candidate, 'full') + ' KST',
+          'challenger',
+        ),
+      );
+      scores.append(
+        scoreCard('1시간 가격 적중률', trial?.price),
+        scoreCard('4시간 방향 적중률', trial?.direction),
+      );
+    }
+    $('modelProgress').hidden = !comparing;
+    if (comparing) {
+      const count = trial?.paired ?? 0,
+        min = result.minimum,
+        side = result.minimum_side ?? 12;
+      const up = trial?.rises ?? 0,
+        down = trial?.falls ?? 0;
+      const progress = $('reviewProgress');
+      progress.max = min;
+      progress.value = Math.min(min, count);
+      set('qualityTrial', '두 예측 모두 채점 완료 · ' + number(count) + ' / ' + number(min) + '건');
+      set('reviewCounts', '실제 상승 ' + number(up) + '건 · 하락 ' + number(down) + '건');
+      set(
+        'reviewHint',
+        count >= min && Math.min(up, down) >= side
+          ? '비교할 자료가 모였습니다. 다음 학습 때 교체 여부를 결정합니다.'
+          : '같은 시각에 낸 예측끼리 비교합니다. 두 결과가 모두 나온 ' +
+              min +
+              '건 이상과 상승·하락 각각 ' +
+              side +
+              '건 이상이 필요합니다.',
+      );
+    }
+    decision(result?.last_decision);
     set(
       'qualityFeedback',
       a
-        ? '실제 체결 반영 ' +
+        ? '체결 기록 ' +
             number(a.exact) +
-            '건 · 예상가가 낮음 ' +
+            '건을 학습했습니다. 예상가가 실제보다 낮았던 경우 ' +
             a.low +
-            ' / 높음 ' +
+            '건, 높았던 경우 ' +
             a.high +
-            ' / 범위 내 미체결 ' +
+            '건, 가격 범위 안에서 거래되지 않은 경우 ' +
             a.gap +
-            ' · 방향 반영 ' +
+            '건입니다.\n방향 학습 ' +
             number(review.feedback) +
-            '건 · 상승 오판 ' +
+            '건 중 놓친 상승 ' +
             a.missed_up +
-            ' / 하락 오판 ' +
+            '건, 놓친 하락 ' +
             a.missed_down +
-            ' · 매매 손실 ' +
+            '건입니다. 손실로 끝난 매매는 ' +
             review.losses +
-            '건'
-        : '새 평가 자료 수집 중',
+            '건입니다.'
+        : '학습 자료를 모으고 있습니다.',
     );
     const peers = ['BTC', 'ETH', 'XRP'].filter((_, i) => a?.peers[i] > 0);
     set(
       'qualityContext',
       a
-        ? '장기 시간봉 ' +
+        ? '1시간봉 ' +
             number(a.hourly) +
-            '개 · 연관 시세 ' +
-            (peers.join('·') || '대기') +
-            ' · 호가·체결 표본 ' +
+            '개 · 함께 본 종목 ' +
+            (peers.join('·') || '없음') +
+            ' · 호가와 체결량 ' +
             number(a.flow) +
-            '개' +
-            (d.flow_error ? ' (수집 지연)' : d.flow_at ? ' · 최근 수집 ' + stamp(d.flow_at) : '')
+            '건' +
+            (d.flow_error ? ' (수집 지연)' : d.flow_at ? ' · 최근 수집 ' + stamp(d.flow_at) : '') +
+            (review.equal_sides ? ' · 상승과 하락의 학습 비중을 조정했습니다.' : '')
         : '',
     );
     $('qualityLevels').hidden = !trial?.candidates?.length;
@@ -224,15 +330,15 @@ function createQualityView({ $, set, number, stamp, rate, fetchJson }) {
     if (!trial?.candidates?.length) return;
     set(
       'qualityQuote',
-      '검증 후보 · ' +
+      '새 모델의 예측 · ' +
         stamp(trial.issued) +
         ' · ' +
         ['하락장', '횡보장', '상승장'][trial.regime + 1] +
         ' · 예상 ' +
         number(trial.level) +
-        (trial.touch_enabled === false ? '원 (가격 보정 보류)' : '원') +
-        ' · 4시간 ' +
-        (trial.up >= 0.5 ? 'UP' : 'DOWN'),
+        (trial.touch_enabled === false ? '원 (기본 예상가)' : '원') +
+        ' · 4시간 뒤 ' +
+        (trial.up >= 0.5 ? '상승' : '하락'),
     );
     for (const [level, score] of trial.candidates) {
       const item = document.createElement('div');

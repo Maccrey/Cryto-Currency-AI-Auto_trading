@@ -53,10 +53,25 @@ test('KST results and a frozen challenger remain separate from the deployed fore
         market,
         days,
         minimum: 144,
+        last_decision: {
+          status: 'retained',
+          at: now - 7200,
+          paired: 150,
+          incumbent: 'net-1h-v7 · 2027-01-01 21:55 KST',
+          proposed: 'net-1h-v8 · 2027-01-01 22:15 KST',
+          reasons: ['4시간 방향을 2건 덜 맞혔습니다.'],
+          current: { price: 20, direction: 80, mae: 3, balanced: 0.6, net: 0.003, drawdown: 0.02 },
+          challenger: { price: 26, direction: 78, mae: 2, balanced: 0.6, net: 0.003, drawdown: 0.01 },
+        },
         trial: {
           paired: 18,
+          version: 'net-1h-v8',
+          up: 0.46,
+          rises: 8,
+          falls: 10,
+          price: { count: 24, current: 3, challenger: 6 },
+          direction: { count: 18, current: 10, challenger: 9 },
           level: 1005,
-          up: 0.56,
           issued: now,
           regime: 1,
           candidates: [
@@ -73,6 +88,25 @@ test('KST results and a frozen challenger remain separate from the deployed fore
     .getByText(/1,005원/)
     .waitFor();
   assert.match(await page.locator('#qualityTrial').innerText(), /18 \/ 144/);
+  assert.match(await page.locator('#qualityQuote').innerText(), /4시간 뒤 하락/);
+  assert.match(await page.locator('#reviewCounts').innerText(), /상승 8건 · 하락 10건/);
+  const cards = page.locator('.score-card');
+  assert.match(await cards.first().innerText(), /3건 더 맞힘/);
+  assert.match(await cards.last().innerText(), /1건 덜 맞힘/);
+  assert.equal(await cards.first().locator('.challenger strong').innerText(), '25.00%');
+  assert.equal(await cards.last().locator('.challenger strong').innerText(), '50.00%');
+  assert.equal(
+    await cards
+      .first()
+      .locator('.challenger i')
+      .evaluate((el) => el.style.width),
+    '25%',
+  );
+  assert.match(await page.locator('#decisionNames').innerText(), /22:15 KST/);
+  assert.match(await page.locator('#decisionReasons').innerText(), /2건 덜/);
+  await page.locator('#lastDecision summary').click();
+  assert.match(await page.locator('#qualityScore').innerText(), /53.33% \(80건\) → 52.00% \(78건\)/);
+  await page.locator('#trainingDetails summary').click();
   assert.match(await page.locator('#qualityContext').innerText(), /BTC·ETH/);
   await page.locator('#qualityQuote').click();
   assert.match(await page.locator('#qualityChoices').innerText(), /1,005원 · 38.00%/);

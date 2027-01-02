@@ -70,7 +70,7 @@ function createDirectionView({ $, set, number, stamp, rate, tabs, fetchJson }) {
     set(
       'directionNote',
       (live ? '실시간 발행 기록 · 약 3초마다 수집한 시세' : '과거 시세를 사용한 시간순 검증') +
-        ' · 발행 당시 현재가와 4시간 뒤부터 5분간의 평균가를 비교합니다. 보합은 적중률 분모에 포함하고 대기·누락은 제외합니다.' +
+        ' · 예측할 때보다 4시간 뒤 5분간의 평균가가 높으면 상승, 낮으면 하락입니다. 같은 가격이면 어느 쪽도 맞히지 못한 것으로 셉니다. 대기 중이거나 시세가 없으면 제외합니다.' +
         (result?.missing ? ' 시세 누락 ' + number(result.missing) + '건.' : ''),
     );
     $('directionEmpty').hidden = !!rows.length;

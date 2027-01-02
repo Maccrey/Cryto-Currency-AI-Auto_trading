@@ -9,7 +9,7 @@ import sqlite3
 import threading
 import time
 
-from app.ai.data import MARKET, connect
+from app.ai.data import DAY, MARKET, connect
 from app.core.network import build_browser_urls
 from app.integrations.telegram.boot_notification_dispatcher import BootNotificationDispatcher
 from app.integrations.telegram.gateway import TelegramHttpGateway
@@ -70,6 +70,34 @@ def record(trade, market=MARKET):
                                  datetime.fromtimestamp(ts, KST).isoformat())
 
 
+def comparison_lines(scores):
+    n = scores["paired"]
+    lines = [f"같은 시각의 예측 {n:,}건 비교 · 운영 → 후보"]
+    if not n:
+        return lines
+    old, new = scores["current"], scores["challenger"]
+    for name, key in (("1시간 가격 적중률", "price"), ("4시간 방향 적중률", "direction")):
+        lines.append(f"{name} {old[key]/n:.2%} → {new[key]/n:.2%} ({old[key]}건 → {new[key]}건)")
+    if "balanced" in old and "balanced" in new:
+        lines.append(f"상승·하락을 반씩 본 적중률 {old['balanced']:.2%} → {new['balanced']:.2%}")
+    lines.extend([f"평균 절대오차 {old['mae']:,.4f}원 → {new['mae']:,.4f}원",
+                  f"비용 차감 모의 수익률 {old['net']:+.3%} → {new['net']:+.3%}",
+                  f"모의 최대 낙폭 {old['drawdown']:.3%} → {new['drawdown']:.3%}"])
+    return lines
+
+
+def retained_message(market, outcome):
+    when = datetime.fromtimestamp(outcome["at"], KST).strftime("%Y-%m-%d %H:%M KST")
+    insufficient = outcome["status"] == "insufficient"
+    lines = [f"📊 {market} · 기존 AI 모델 유지 · 데모", f"평가 기준 {when}",
+             f"계속 사용 · {outcome['incumbent']}", f"미적용 후보 · {outcome['proposed']}",
+             "48시간 동안 평가에 필요한 사례가 부족했습니다." if insufficient else "모델을 바꾸지 않은 이유"]
+    lines.extend(f"• {reason}" for reason in outcome["reasons"])
+    if not insufficient:
+        lines.extend(comparison_lines(outcome))
+    return "\n".join(lines)
+
+
 def model_message(market, report, applied):
     """Describe only the actual deployed weights. Never call a simulated return account P&L."""
     review = report.get("competition", {})
@@ -80,14 +108,10 @@ def model_message(market, report, applied):
     if report.get("imported"):
         lines.append("외부 모델 적용 · 이 서버에서의 평가 결과는 채점 후 표시됩니다.")
     elif review.get("status") == "promoted":
-        n = review["paired"]
-        old, new = review["current"], review["challenger"]
-        lines.append(f"동일 시각 실시간 예측 {n:,}건 비교 · 이전 → 새 모델")
-        for name, key in (("1시간 체결 적중률", "price"), ("4시간 방향 적중률", "direction")):
-            lines.append(f"{name} {old[key]/n:.2%} → {new[key]/n:.2%} ({new[key]}/{n})")
-        lines.extend([f"평균 절대오차 {old['mae']:,.2f} → {new['mae']:,.2f}원",
-                      f"비용 차감 모의 수익률 {old['net']:+.3%} → {new['net']:+.3%}",
-                      f"모의 최대 낙폭 {old['drawdown']:.3%} → {new['drawdown']:.3%}"])
+        outcome = review.get("last_decision")
+        if outcome:
+            lines.extend([f"이전 모델 · {outcome['incumbent']}", f"새 모델 · {outcome['proposed']}"])
+        lines.extend(comparison_lines(review))
     else:
         price = report["price"]["levels"]
         direction = report["direction"]
@@ -125,14 +149,28 @@ class Notifications:
     def queue_model(self, db, report, now):
         if not self.engine.settings.telegram_notify_in_demo or not report:
             return
+        review = report.get("competition", {})
+        outcome = review.get("last_decision")
         if report.get("imported"):
             key = f"file-{now}"
-        elif report.get("competition", {}).get("status") in ("promoted", "initial"):
+        elif review.get("status") in ("promoted", "initial"):
             key = f"model-{report['reviewed']}"
+        elif (outcome and outcome["status"] in ("retained", "insufficient")
+              and 0 <= now-outcome["at"] <= DAY):
+            # A restart can recover the last unsent decision, not each hourly
+            # progress update. The next candidate must never appear in this alert.
+            key = f"review-{outcome['at']}"
+            if db.execute("SELECT 1 FROM model_notifications WHERE event=?", (key,)).fetchone():
+                return
+            self._queue(db, key, retained_message(self.engine.market, outcome))
+            return
         else:
             return
+        self._queue(db, key, model_message(self.engine.market, report, now))
+
+    def _queue(self, db, key, message):
         if db.execute("INSERT OR IGNORE INTO model_notifications(event,body) VALUES(?,?)",
-                      (key, model_message(self.engine.market, report, now))).rowcount:
+                      (key, message)).rowcount:
             self.next_model_check = 0.
 
     def deliver_models(self):
